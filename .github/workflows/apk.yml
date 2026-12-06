@@ -42,6 +42,7 @@ jobs:
         run: |
           flutter --version
           flutter create . --platforms android --project-name reserva --org space.psikalab --no-pub
+          rm -f test/widget_test.dart   # exemple généré par flutter create, sans rapport avec Reserva
           python3 tool/preparer_android.py
 
       - name: Dépendances
@@ -77,7 +78,7 @@ jobs:
           echo "APK_FILE=reserva-$version.apk" >> "$GITHUB_ENV"
           ls -lh ../reserva-$version.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: reserva-apk
           path: ${{ env.APK_FILE }}
