@@ -33,6 +33,14 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/pubspec.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -68,7 +76,13 @@ jobs:
       - name: Compiler l'APK
         run: |
           set -o pipefail
-          flutter build apk --release --dart-define=API_URL=$API_URL 2>&1 | tee ../build.txt || {
+          # Les dépôts Maven refusent parfois par excès de requêtes (429) : on réessaie après une pause.
+          for essai in 1 2 3; do
+            flutter build apk --release --dart-define=API_URL=$API_URL 2>&1 | tee ../build.txt && break
+            grep -qE '429|Could not GET|Could not resolve' ../build.txt && [ $essai -lt 3 ] || break
+            echo "Réseau Maven indisponible, nouvel essai dans 60 s"; sleep 60
+          done
+          [ -f build/app/outputs/flutter-apk/app-release.apk ] || {
             msg=$(grep -E 'error|Error|FAILURE|What went wrong' -A3 ../build.txt | head -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
             echo "::error title=Compilation de l'APK::$msg"
             exit 1
