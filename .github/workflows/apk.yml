@@ -78,25 +78,37 @@ jobs:
           set -o pipefail
           # Les dépôts Maven refusent parfois par excès de requêtes (429) : on réessaie après une pause.
           for essai in 1 2 3; do
-            flutter build apk --release --dart-define=API_URL=$API_URL 2>&1 | tee ../build.txt && break
+            flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --dart-define=API_URL=$API_URL 2>&1 | tee ../build.txt && break
             grep -qE '429|Could not GET|Could not resolve' ../build.txt && [ $essai -lt 3 ] || break
             echo "Réseau Maven indisponible, nouvel essai dans 60 s"; sleep 60
           done
-          [ -f build/app/outputs/flutter-apk/app-release.apk ] || {
+          [ -f build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ] || {
             msg=$(grep -E 'error|Error|FAILURE|What went wrong' -A3 ../build.txt | head -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r//g;s/\n/%0A/g')
             echo "::error title=Compilation de l'APK::$msg"
             exit 1
           }
           version=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          cp build/app/outputs/flutter-apk/app-release.apk ../reserva-$version.apk
-          echo "APK_FILE=reserva-$version.apk" >> "$GITHUB_ENV"
-          ls -lh ../reserva-$version.apk
+          # Un APK par type de processeur : 3 fois plus léger qu'un APK pour tous.
+          mkdir -p ../apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../apk/reserva-$version.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../apk/reserva-$version-ancien-telephone.apk
+          ls -lh ../apk
 
       - uses: actions/upload-artifact@v5
         with:
           name: reserva-apk
-          path: ${{ env.APK_FILE }}
+          path: apk/*.apk
           retention-days: 30
+
+      - name: Retirer les anciens APK de la page de test
+        if: github.ref == 'refs/heads/main'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for a in $(gh release view apk-test --json assets -q '.assets[].name' 2>/dev/null); do
+            gh release delete-asset apk-test "$a" -y
+          done
 
       - name: Publier l'APK de test (Releases > apk-test)
         if: github.ref == 'refs/heads/main'
@@ -110,4 +122,7 @@ jobs:
             APK de test de Reserva, compilé depuis le dernier code de `main` (${{ github.sha }}).
             Il vise le serveur ${{ env.API_URL }}. Signé avec une clé de test : à installer sur vos téléphones,
             pas à publier sur le Play Store.
-          files: ${{ env.APK_FILE }}
+
+            - `reserva-x.y.z.apk` : la plupart des téléphones (Android récents, 64 bits).
+            - `reserva-x.y.z-ancien-telephone.apk` : si le premier refuse de s'installer (anciens téléphones 32 bits).
+          files: apk/*.apk

@@ -8,8 +8,8 @@ synchronisation, PDF à partager, compteurs de consommation.
 GitHub compile l'application à chaque modification du dossier `mobile/` (`.github/workflows/apk.yml`) :
 il crée le projet Android, vérifie le code (`flutter analyze`), pose l'icône et produit l'APK.
 
-- **Page « Releases » du dépôt → « APK de test »** : le fichier `reserva-x.y.z.apk`, téléchargeable directement
-  depuis le téléphone.
+- **Page « Releases » du dépôt → « APK de test »** : `reserva-x.y.z.apk` pour la plupart des téléphones,
+  `reserva-x.y.z-ancien-telephone.apk` pour les anciens téléphones 32 bits. Téléchargeables depuis le téléphone.
 - Ou **onglet « Actions » → « APK Android » → dernière compilation → `reserva-apk`** (compte GitHub requis).
 
 Cet APK vise `https://reserva.psikalab.space` et est signé avec une clé de test : il s'installe sur vos
