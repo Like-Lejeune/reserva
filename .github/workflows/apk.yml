@@ -26,9 +26,9 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -47,10 +47,10 @@ jobs:
       - name: Dépendances
         run: flutter pub get
 
-      - name: Vérifier le code (flutter analyze)
+      - name: Vérifier le code (dart analyze)
         run: |
           set +e
-          flutter analyze --no-fatal-infos --no-fatal-warnings --format=machine > ../analyse.txt 2>&1
+          dart analyze --no-fatal-warnings --format=machine > ../analyse.txt 2>&1
           status=$?
           cat ../analyse.txt
           # Chaque problème devient une annotation lisible sur la page de la compilation.
