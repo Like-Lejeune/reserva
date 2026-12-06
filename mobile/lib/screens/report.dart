@@ -8,7 +8,9 @@ import '../store.dart';
 import '../widgets.dart';
 import 'account.dart';
 import 'add_defect.dart';
+import 'artisans.dart';
 import 'defect.dart';
+import 'synthesis.dart';
 
 class _ReportData {
   _ReportData(this.project, this.defects, this.photos);
@@ -106,8 +108,17 @@ class _ReportScreenState extends State<ReportScreen> {
             title: Text(project.name, style: const TextStyle(fontWeight: FontWeight.w800)),
             actions: [
               PopupMenuButton<String>(
-                onSelected: (_) => _delete(project, defects.length),
-                itemBuilder: (context) => const [PopupMenuItem(value: 'delete', child: Text('Supprimer ce rapport'))],
+                onSelected: (v) {
+                  if (v == 'artisans') {
+                    _open(ArtisansScreen(projectId: project.id));
+                  } else {
+                    _delete(project, defects.length);
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'artisans', child: Text('Artisans : envoyer à chacun ses défauts')),
+                  PopupMenuItem(value: 'delete', child: Text('Supprimer ce rapport')),
+                ],
               ),
             ],
           ),
@@ -157,6 +168,14 @@ class _ReportScreenState extends State<ReportScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => _open(ArtisansScreen(projectId: project.id)),
+                        icon: const Icon(Icons.engineering_outlined),
+                        label: const Text('Artisans : envoyer à chacun ses défauts'),
+                      ),
+                      const SizedBox(height: 14),
+                      SynthesisCard(project: project),
                     ] else
                       const Padding(
                         padding: EdgeInsets.all(32),
@@ -213,6 +232,11 @@ class _ReportScreenState extends State<ReportScreen> {
                                               if (d.severity == 'majeure' && !d.done) Chip2(severities[d.severity]!, background: accent),
                                               if (d.severity == 'bloquante' && !d.done)
                                                 Chip2(severities[d.severity]!, background: warnRed, color: Colors.white),
+                                              if (d.late)
+                                                const Chip2('En retard', background: warnRed, color: Colors.white)
+                                              else if (d.dueDate.isNotEmpty && !d.done)
+                                                Chip2('avant le ${shortDate(d.dueDate)}'),
+                                              if (d.needsPhotoAi) const Chip2('Photo à lire'),
                                               if (d.dirty) const Chip2('Non envoyé'),
                                             ],
                                           ),

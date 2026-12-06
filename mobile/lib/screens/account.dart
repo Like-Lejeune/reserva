@@ -5,6 +5,7 @@ import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'subscription.dart';
+import 'workspace.dart';
 
 /// Mon compte : mon offre, mes compteurs de consommation, les autres offres, me déconnecter.
 class AccountScreen extends StatefulWidget {
@@ -169,14 +170,15 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    _stat('${((u['ai'] as Map)['month'] as Map)['calls']}', 'notes classées ce mois'),
+                    _stat('${((u['ai'] as Map)['month'] as Map)['calls']}', 'aides de l\'IA ce mois'),
                     _stat(_money(((u['ai'] as Map)['month'] as Map)['spent_fcfa'] as num), 'dépensés ce mois'),
                     _stat(_money(((u['ai'] as Map)['total'] as Map)['spent_fcfa'] as num), 'depuis le début'),
                   ],
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  "Le crédit sert quand l'IA classe vos notes. À zéro, l'application continue de fonctionner avec un classement plus simple.",
+                  "Le crédit sert quand l'IA en ligne rédige vos défauts, lit vos photos ou écrit la synthèse. "
+                  "À zéro, l'application continue avec une aide plus simple, gratuite.",
                   style: TextStyle(color: muted, fontSize: 13),
                 ),
               ]),
@@ -194,6 +196,12 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ]),
             ],
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspaceScreen())),
+              icon: const Icon(Icons.business_outlined),
+              label: const Text('Mon espace : en-tête des rapports, équipe'),
+            ),
+            const SizedBox(height: 10),
             OutlinedButton(onPressed: _logout, child: const Text('Se déconnecter')),
           ],
         ),

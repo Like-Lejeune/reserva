@@ -12,6 +12,7 @@ class Project {
     this.client = '',
     this.location = '',
     required this.createdAt,
+    this.summary = '',
     this.dirty = false,
     this.deleted = false,
   });
@@ -21,6 +22,9 @@ class Project {
   String client;
   String location;
   String createdAt;
+
+  /// Synthèse du rapport : rédigée par l'IA, corrigée par l'ingénieur, en tête du PDF.
+  String summary;
   bool dirty;
   bool deleted;
 
@@ -30,6 +34,7 @@ class Project {
         client: (m['client'] ?? '') as String,
         location: (m['location'] ?? '') as String,
         createdAt: (m['created_at'] ?? '') as String,
+        summary: (m['summary'] ?? '') as String,
         dirty: _t(m['dirty']),
         deleted: _t(m['deleted']),
       );
@@ -40,6 +45,7 @@ class Project {
         'client': client,
         'location': location,
         'created_at': createdAt,
+        'summary': summary,
         'dirty': _b(dirty),
         'deleted': _b(deleted),
       };
@@ -58,10 +64,12 @@ class Defect {
     this.severity = 'mineure',
     this.status = 'ouverte',
     this.transcript = '',
+    this.dueDate = '',
     required this.updatedAt,
     this.deleted = false,
     this.dirty = false,
     this.needsAi = false,
+    this.needsPhotoAi = false,
   });
 
   final String id;
@@ -74,6 +82,9 @@ class Defect {
   String severity;
   String status;
   String transcript;
+
+  /// Date limite de correction, « AAAA-MM-JJ » ; vide = pas de date.
+  String dueDate;
   String updatedAt;
   bool deleted;
   bool dirty;
@@ -81,7 +92,13 @@ class Defect {
   /// La note attend d'être classée par l'IA à la prochaine connexion.
   bool needsAi;
 
+  /// Photo prise sans note : l'IA la lira une fois la photo envoyée.
+  bool needsPhotoAi;
+
   bool get done => status == 'levee';
+
+  /// Date limite dépassée et pas encore corrigé.
+  bool get late => dueDate.isNotEmpty && !done && dueDate.compareTo(isoDay(DateTime.now())) < 0;
 
   factory Defect.fromMap(Map<String, Object?> m) => Defect(
         id: m['id'] as String,
@@ -94,10 +111,12 @@ class Defect {
         severity: (m['severity'] ?? 'mineure') as String,
         status: (m['status'] ?? 'ouverte') as String,
         transcript: (m['transcript'] ?? '') as String,
+        dueDate: (m['due_date'] ?? '') as String,
         updatedAt: (m['updated_at'] ?? '') as String,
         deleted: _t(m['deleted']),
         dirty: _t(m['dirty']),
         needsAi: _t(m['needs_ai']),
+        needsPhotoAi: _t(m['needs_photo_ai']),
       );
 
   Map<String, Object?> toMap() => {
@@ -111,10 +130,12 @@ class Defect {
         'severity': severity,
         'status': status,
         'transcript': transcript,
+        'due_date': dueDate,
         'updated_at': updatedAt,
         'deleted': _b(deleted),
         'dirty': _b(dirty),
         'needs_ai': _b(needsAi),
+        'needs_photo_ai': _b(needsPhotoAi),
       };
 
   /// Ce qui part au serveur.
@@ -128,6 +149,7 @@ class Defect {
         'severity': severity,
         'status': status,
         'transcript': transcript,
+        'due_date': dueDate.isEmpty ? null : dueDate,
         'updated_at': updatedAt,
         'deleted': deleted,
       };
@@ -181,6 +203,27 @@ const Map<String, String> statusLabels = {
   'levee': 'Corrigé',
   'refusee': 'À reprendre',
 };
+
+/// Date du jour au format « AAAA-MM-JJ ».
+String isoDay(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// Dans `n` jours, au format « AAAA-MM-JJ ».
+String inDays(int n) => isoDay(DateTime.now().add(Duration(days: n)));
+
+const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+/// « 2026-11-30 » -> « 30 nov. »
+String shortDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  return d == null ? iso : '${d.day} ${_months[d.month - 1]}';
+}
+
+/// « 2026-11-30 » -> « 30/11/2026 »
+String longDate(String iso) {
+  final d = DateTime.tryParse(iso);
+  return d == null ? iso : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+}
 
 /// 12500 -> « 12 500 FCFA »
 String fcfa(num value) {

@@ -3,8 +3,20 @@
 Même application que la version web : rapports, défauts avec photo et dictée, travail hors connexion,
 synchronisation, PDF à partager, compteurs de consommation.
 
-**État : code écrit mais jamais compilé.** Le SDK Flutter n'a pas pu être installé dans l'environnement
-où ce code a été produit. Attendez-vous à quelques erreurs à corriger au premier `flutter analyze`.
+## Obtenir l'APK sans rien installer
+
+GitHub compile l'application à chaque modification du dossier `mobile/` (`.github/workflows/apk.yml`) :
+il crée le projet Android, vérifie le code (`flutter analyze`), pose l'icône et produit l'APK.
+
+- **Page « Releases » du dépôt → « APK de test »** : le fichier `reserva-x.y.z.apk`, téléchargeable directement
+  depuis le téléphone.
+- Ou **onglet « Actions » → « APK Android » → dernière compilation → `reserva-apk`** (compte GitHub requis).
+
+Cet APK vise `https://reserva.psikalab.space` et est signé avec une clé de test : il s'installe sur vos
+téléphones (autoriser « sources inconnues »), mais ne se publie pas sur le Play Store. Pour le Play Store,
+il faudra une clé de signature à vous, ajoutée comme secret du dépôt (jamais dans le code : le dépôt est public).
+
+Pour relancer une compilation à la main : onglet « Actions » → « APK Android » → « Run workflow ».
 
 ## Mise en route
 
@@ -64,3 +76,8 @@ Pour tester contre un serveur en `http://` (sans HTTPS), ajouter `android:usesCl
 | `lib/screens/defect.dart` | Détail, correction avec photo « après », modification |
 | `lib/screens/account.dart` | Mon compte : offre, compteurs de consommation |
 | `lib/screens/subscription.dart` | Abonnement : offres, essai, paiement Mobile Money, recharge, historique |
+| `lib/screens/synthesis.dart` | Synthèse du rapport : rédigée par l'IA, corrigée par l'ingénieur |
+| `lib/screens/artisans.dart` | Artisans du chantier, message WhatsApp à chacun avec ses défauts |
+| `lib/screens/workspace.dart` | Mon espace : logo et coordonnées des rapports, équipe |
+| `lib/screens/forgot.dart` | Mot de passe oublié : code par SMS ou e-mail |
+| `tool/preparer_android.py` | Complète le projet Android après `flutter create` (autorisations, nom) |

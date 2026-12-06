@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../store.dart';
 import '../widgets.dart';
+import 'forgot.dart';
 
 /// Un seul écran : trois champs pour créer un compte, deux pour se connecter.
 class LoginScreen extends StatefulWidget {
@@ -112,6 +113,13 @@ class _LoginScreenState extends State<LoginScreen> {
               }),
               child: Text(_creating ? "J'ai déjà un compte" : 'Créer un compte'),
             ),
+            if (!_creating)
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => ForgotScreen(login: _login.text.trim())),
+                ),
+                child: const Text('Mot de passe oublié ?'),
+              ),
           ],
         ),
       ),

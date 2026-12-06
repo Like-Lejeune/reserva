@@ -87,7 +87,8 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
     final d = store.newDefect(widget.projectId)
       ..transcript = note
       ..description = note
-      ..needsAi = note.isNotEmpty;
+      ..needsAi = note.isNotEmpty
+      ..needsPhotoAi = note.isEmpty && _photoPath != null;
     await store.saveDefect(d);
     if (_photoPath != null) await store.addPhoto(d.id, 'photo_avant', _photoPath!);
     if (!mounted) return;
@@ -154,7 +155,9 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Le corps de métier, le lieu et la gravité sont remplis automatiquement. Vous pourrez les corriger.',
+            'Dites tout d\'un trait, même plusieurs défauts : « fuite sous l\'évier, carreau cassé près de la porte ». '
+            'Chaque défaut est rédigé avec son corps de métier, sa gravité, le travail à faire et une date limite. '
+            'Une photo seule est aussi lue par l\'IA. Tout reste modifiable.',
             style: TextStyle(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 16),

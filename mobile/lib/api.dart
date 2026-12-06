@@ -140,6 +140,16 @@ class Api {
         await _check(await http.Response.fromStream(await req.send()));
       });
 
+  /// Envoi d'une image seule (logo de l'espace).
+  static Future<dynamic> putFile(String path, File file) => _guard(() async {
+        final req = http.MultipartRequest('PUT', _uri(path))
+          ..headers.addAll(_headers())
+          ..files.add(await http.MultipartFile.fromPath('file', file.path, filename: 'image.jpg'));
+        final res = await http.Response.fromStream(await req.send());
+        await _check(res);
+        return res.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+      });
+
   static Future<List<int>> download(String path) => _guard(() async {
         final res = await http.get(_uri(path), headers: _headers());
         await _check(res);

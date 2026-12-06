@@ -48,16 +48,24 @@ class Store extends ChangeNotifier {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       p.join(dir, 'reserva_$owner.db'),
-      version: 1,
+      version: 2,
       onCreate: (d, _) async {
         await d.execute('CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT, client TEXT, location TEXT, '
-            'created_at TEXT, dirty INTEGER, deleted INTEGER)');
+            "created_at TEXT, dirty INTEGER, deleted INTEGER, summary TEXT DEFAULT '')");
         await d.execute('CREATE TABLE defects (id TEXT PRIMARY KEY, project_id TEXT, number INTEGER, location TEXT, '
             'lot TEXT, description TEXT, action TEXT, severity TEXT, status TEXT, transcript TEXT, updated_at TEXT, '
-            'deleted INTEGER, dirty INTEGER, needs_ai INTEGER)');
+            "deleted INTEGER, dirty INTEGER, needs_ai INTEGER, due_date TEXT DEFAULT '', needs_photo_ai INTEGER DEFAULT 0)");
         await d.execute('CREATE INDEX defects_project ON defects (project_id)');
         await d.execute('CREATE TABLE photos (id TEXT PRIMARY KEY, reserve_id TEXT, kind TEXT, path TEXT, uploaded INTEGER)');
         await d.execute('CREATE INDEX photos_reserve ON photos (reserve_id)');
+      },
+      // Version 2 : synthèse du rapport, date limite, lecture de photo par l'IA.
+      onUpgrade: (d, from, _) async {
+        if (from < 2) {
+          await d.execute("ALTER TABLE projects ADD COLUMN summary TEXT DEFAULT ''");
+          await d.execute("ALTER TABLE defects ADD COLUMN due_date TEXT DEFAULT ''");
+          await d.execute('ALTER TABLE defects ADD COLUMN needs_photo_ai INTEGER DEFAULT 0');
+        }
       },
     );
     return _db!;
@@ -272,24 +280,30 @@ class Store extends ChangeNotifier {
         .where((x) => !waiting.contains(x.projectId))
         .toList();
 
-    // Aide IA : la note est classée (lot, lieu, gravité, travail à faire) avant l'envoi.
-    for (final x in dirty.where((x) => x.needsAi && x.transcript.trim().isNotEmpty && !x.deleted)) {
+    // Aide IA : la note est rédigée en un ou plusieurs défauts complets (lieu, corps de métier, description,
+    // travail à faire, gravité, date limite) avant l'envoi. Le premier garde la photo ; les autres sont ajoutés.
+    final extra = <Defect>[];
+    for (final x in dirty.where((x) => x.needsAi && x.transcript.trim().isNotEmpty && !x.deleted).toList()) {
       try {
         final res = await Api.post('/ai/structure', {'text': x.transcript}) as Map<String, dynamic>;
-        final draft = res['draft'] as Map<String, dynamic>;
-        x
-          ..lot = (draft['lot'] ?? x.lot) as String
-          ..severity = (draft['severity'] ?? x.severity) as String
-          ..location = x.location.isNotEmpty ? x.location : (draft['location'] ?? '') as String
-          ..action = x.action.isNotEmpty ? x.action : (draft['action'] ?? '') as String
-          ..description = ((draft['description'] ?? '') as String).isNotEmpty ? draft['description'] as String : x.description
-          ..needsAi = false;
+        final drafts = ((res['drafts'] ?? [res['draft']]) as List).cast<Map<String, dynamic>>();
+        _apply(x, drafts.first);
+        x.needsAi = false;
         await _put('defects', x.toMap());
+        for (final draft in drafts.skip(1)) {
+          final more = newDefect(x.projectId)
+            ..transcript = x.transcript
+            ..dirty = true;
+          _apply(more, draft);
+          await _put('defects', more.toMap());
+          extra.add(more);
+        }
       } on ApiException catch (e) {
         if (e.offline) rethrow; // réseau coupé : on réessaiera tout
         x.needsAi = false; // l'IA n'a pas pu aider : la note part telle quelle, modifiable à la main
       }
     }
+    dirty.addAll(extra);
 
     if (dirty.isNotEmpty) {
       final res = await Api.post('/sync/push', {'reserves': dirty.map((x) => x.toServer()).toList()}) as Map<String, dynamic>;
@@ -337,6 +351,73 @@ class Store extends ChangeNotifier {
         }
       }
     }
+
+    // Défaut photographié sans note : l'IA lit la photo une fois celle-ci sur le serveur.
+    for (final row in await d.query('defects', where: 'needs_photo_ai = 1 AND dirty = 0 AND deleted = 0')) {
+      final x = Defect.fromMap(row);
+      final notSent = Sqflite.firstIntValue(await d.rawQuery(
+              "SELECT COUNT(*) FROM photos WHERE reserve_id = ? AND kind = 'photo_avant' AND uploaded = 0", [x.id])) ??
+          0;
+      if (notSent > 0) continue;
+      try {
+        final res = await Api.post('/ai/reserves/${x.id}/describe') as Map<String, dynamic>;
+        final current = await getDefect(x.id);
+        if (current != null && !current.dirty) {
+          final r = res['reserve'] as Map<String, dynamic>;
+          await _put('defects', Defect.fromMap({...current.toMap(), ..._fields(r), 'needs_photo_ai': 0, 'dirty': 0}).toMap());
+        }
+      } on ApiException catch (e) {
+        if (e.offline) rethrow;
+        // Pas d'IA de vision ou pas de crédit : on n'insiste pas, la description se complète à la main.
+        x.needsPhotoAi = false;
+        await _put('defects', x.toMap());
+      }
+    }
+  }
+
+  /// Ce qu'un brouillon de l'IA apporte à un défaut : rien de ce qui a été saisi à la main n'est écrasé.
+  void _apply(Defect x, Map<String, dynamic> draft) {
+    final description = (draft['description'] ?? '') as String;
+    final days = (draft['due_in_days'] ?? 15) as int;
+    x
+      ..lot = (draft['lot'] ?? x.lot) as String
+      ..severity = (draft['severity'] ?? x.severity) as String
+      ..location = x.location.isNotEmpty ? x.location : (draft['location'] ?? '') as String
+      ..action = x.action.isNotEmpty ? x.action : (draft['action'] ?? '') as String
+      ..description = description.isNotEmpty ? description : x.description
+      ..dueDate = x.dueDate.isNotEmpty ? x.dueDate : inDays(days);
+  }
+
+  /// Champs d'un défaut tel que le serveur le renvoie, prêts pour la base locale.
+  Map<String, Object?> _fields(Map<String, dynamic> r) => {
+        for (final k in ['number', 'location', 'lot', 'description', 'action', 'severity', 'status', 'transcript', 'updated_at'])
+          if (r[k] != null) k: r[k],
+        'due_date': (r['due_date'] ?? '') as String,
+      };
+
+  // ---------- synthèse du rapport ----------
+
+  /// L'IA rédige la synthèse à partir de ce qui est sur le serveur : on envoie d'abord ce qui attend.
+  Future<String> writeSynthesis(String projectId) async {
+    await sync();
+    final res = await Api.post('/projects/$projectId/synthesis') as Map<String, dynamic>;
+    final summary = (res['summary'] ?? '') as String;
+    await _setSummary(projectId, summary);
+    return (res['notice'] ?? '') as String;
+  }
+
+  /// La synthèse relue et corrigée par l'ingénieur.
+  Future<void> saveSynthesis(String projectId, String summary) async {
+    await Api.request('PATCH', '/projects/$projectId', body: {'summary': summary});
+    await _setSummary(projectId, summary);
+  }
+
+  Future<void> _setSummary(String projectId, String summary) async {
+    final pr = await getProject(projectId);
+    if (pr == null) return;
+    pr.summary = summary;
+    await _put('projects', pr.toMap());
+    notifyListeners();
   }
 
   Future<void> _pull() async {
@@ -359,8 +440,14 @@ class Store extends ChangeNotifier {
       if (mine.isNotEmpty && mine.first.deleted) continue; // suppression en attente d'envoi
       await _put(
         'projects',
-        Project(id: id, name: (r['name'] ?? '') as String, client: (r['client'] ?? '') as String,
-                location: (r['location'] ?? '') as String, createdAt: (r['created_at'] ?? '') as String).toMap(),
+        Project(
+          id: id,
+          name: (r['name'] ?? '') as String,
+          client: (r['client'] ?? '') as String,
+          location: (r['location'] ?? '') as String,
+          createdAt: (r['created_at'] ?? '') as String,
+          summary: (r['summary'] ?? '') as String,
+        ).toMap(),
       );
 
       final server = ((await Api.get('/projects/$id/reserves')) as List).cast<Map<String, dynamic>>();
@@ -372,7 +459,19 @@ class Store extends ChangeNotifier {
       final dirtyIds = localDefects.where((x) => x.dirty).map((x) => x.id).toSet();
       for (final x in server) {
         if (!dirtyIds.contains(x['id'])) {
-          await _put('defects', Defect.fromMap({...x, 'deleted': 0, 'dirty': 0, 'needs_ai': 0}).toMap());
+          final local = localDefects.where((e) => e.id == x['id']);
+          await _put(
+            'defects',
+            Defect.fromMap({
+              'id': x['id'],
+              'project_id': id,
+              ..._fields(x),
+              'deleted': 0,
+              'dirty': 0,
+              'needs_ai': 0,
+              'needs_photo_ai': local.isNotEmpty && local.first.needsPhotoAi ? 1 : 0,
+            }).toMap(),
+          );
         }
         for (final m in ((x['media'] ?? []) as List).cast<Map<String, dynamic>>()) {
           final kind = m['kind'] as String;

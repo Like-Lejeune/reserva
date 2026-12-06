@@ -69,6 +69,7 @@ class _DefectScreenState extends State<DefectScreen> {
     final action = TextEditingController(text: d.action);
     var lot = lots.containsKey(d.lot) ? d.lot : 'autre';
     var severity = d.severity;
+    var due = d.dueDate;
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -98,7 +99,23 @@ class _DefectScreenState extends State<DefectScreen> {
                   onSelectionChanged: (s) => setSheet(() => severity = s.first),
                 ),
                 const SizedBox(height: 12),
-                TextField(controller: action, decoration: const InputDecoration(labelText: 'Travail à faire')),
+                TextField(controller: action, minLines: 1, maxLines: 4, decoration: const InputDecoration(labelText: 'Travail à faire')),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event_outlined),
+                  label: Text(due.isEmpty ? 'Fixer une date limite' : 'À corriger avant le ${longDate(due)}'),
+                  onPressed: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: DateTime.tryParse(due) ?? now.add(const Duration(days: 7)),
+                      firstDate: now.subtract(const Duration(days: 365)),
+                      lastDate: now.add(const Duration(days: 730)),
+                      locale: const Locale('fr'),
+                    );
+                    if (picked != null) setSheet(() => due = isoDay(picked));
+                  },
+                ),
                 const SizedBox(height: 16),
                 FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
               ],
@@ -114,7 +131,9 @@ class _DefectScreenState extends State<DefectScreen> {
       ..action = action.text.trim()
       ..lot = lot
       ..severity = severity
-      ..needsAi = false;
+      ..dueDate = due
+      ..needsAi = false
+      ..needsPhotoAi = false;
     await store.saveDefect(d);
   }
 
@@ -197,6 +216,13 @@ class _DefectScreenState extends State<DefectScreen> {
                       if (d.location.isNotEmpty) _line('Lieu', d.location),
                       _line('Gravité', severities[d.severity] ?? d.severity),
                       if (d.action.isNotEmpty) _line('Travail à faire', d.action),
+                      if (d.dueDate.isNotEmpty && !d.done)
+                        _line(d.late ? 'En retard' : 'À corriger avant le', longDate(d.dueDate)),
+                      if (d.needsPhotoAi)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text("Lecture de la photo par l'IA en attente de connexion.", style: TextStyle(color: muted)),
+                        ),
                       const SizedBox(height: 12),
                       OutlinedButton(onPressed: () => _edit(d), child: const Text('Modifier')),
                     ],
