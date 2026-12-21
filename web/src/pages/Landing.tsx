@@ -1,177 +1,236 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "@fontsource-variable/archivo/wdth.css";
+import "../vitrine.css";
 import { api } from "../lib/api";
 import { go } from "../lib/nav";
 import { BRAND, CONTACT_EMAIL, CONTACT_PHONES, TRUSTED, contactLink } from "../lib/site";
 import { fcfa, type Plan } from "../lib/types";
-
-const STEPS = [
-  ["Photographiez le défaut", "Ouvrez le rapport du chantier et prenez la photo. Pas de formulaire à remplir."],
-  ["Dites ce qui ne va pas", "Une phrase, dictée ou tapée. Le corps de métier, le lieu et la gravité se remplissent tout seuls."],
-  ["Envoyez le rapport", "Le PDF part par WhatsApp. Votre client et les artisans l'ouvrent sans créer de compte."],
-];
-
-const USES = [
-  ["Technicien ou ingénieur indépendant", "Vous faites la visite seul et le client reçoit son rapport avant que vous ayez quitté le chantier."],
-  ["Cabinet et bureau d'études", "Les techniciens relèvent les défauts sur plusieurs chantiers, l'ingénieur valide chaque correction photo à l'appui."],
-  ["Entreprise de construction", "Avant la réception, vous faites votre propre tour, vous corrigez, et vous gardez la preuve avant et après."],
-  ["Promoteur et maître d'ouvrage", "Vous suivez ce qui reste à corriger sur chaque logement avec un simple lien, sans rien installer."],
-  ["Agence immobilière", "États des lieux d'entrée et de sortie, avec des photos datées que personne ne conteste."],
-];
-
-const FAQ = [
-  ["Est-ce que ça marche sans réseau ?", "Oui. Vous continuez à prendre vos photos et vos notes sur le chantier. Tout est gardé sur le téléphone et envoyé dès que la connexion revient. Seul le PDF demande une connexion."],
-  ["Que se passe-t-il quand la limite gratuite est atteinte ?", "Rien n'est perdu. Vous pouvez supprimer un ancien rapport pour libérer de la place, ou passer à une offre payante."],
-  ["Comment l'assistance IA est-elle facturée ?", "À l'usage, sur un crédit en FCFA. Classer une note coûte une fraction de franc. Votre consommation est affichée dans votre compte, et sans crédit l'application continue de fonctionner."],
-  ["Faut-il une formation ?", "Non. Si vous savez envoyer une photo sur WhatsApp, vous savez faire un rapport."],
-];
+import { PLAN_EN, TEXTS, initialLang, rememberLang, type Lang } from "../lib/vitrine-i18n";
 
 export function Landing() {
+  const [lang, setLang] = useState<Lang>(initialLang);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const t = TEXTS[lang];
+
   useEffect(() => {
     api<Plan[]>("/plans").then(setPlans).catch(() => setPlans([]));
   }, []);
+  useEffect(() => {
+    rememberLang(lang);
+    document.title = t.title;
+  }, [lang, t.title]);
+
   const start = () => go("/inscription");
+  const signIn = () => go("/connexion");
 
   return (
-    <div className="site">
-      <nav className="site-nav">
-        <a href="#/" className="brand"><img src="/logo.svg" alt={BRAND} className="wordmark" /></a>
-        <div className="site-links">
-          <a href="#pour-qui" onClick={(e) => scrollTo(e, "pour-qui")}>Pour qui</a>
-          <a href="#offres" onClick={(e) => scrollTo(e, "offres")}>Offres</a>
-          <button className="link" onClick={() => go("/connexion")}>Se connecter</button>
-          <button className="btn primary" onClick={start}>Commencer</button>
-        </div>
-      </nav>
+    <div className="vt">
+      <div className="vt-top vt-grid">
+        <div className="vt-wrap">
+          <nav className="vt-nav" aria-label={lang === "fr" ? "Menu principal" : "Main menu"}>
+            <a href="#/" className="vt-brand"><img src="/logo-blanc.svg" alt={BRAND} /></a>
+            <div className="vt-links">
+              <a href="#comment" onClick={(e) => scrollTo(e, "comment")}>{t.nav.how}</a>
+              <a href="#pour-qui" onClick={(e) => scrollTo(e, "pour-qui")}>{t.nav.who}</a>
+              <a href="#offres" onClick={(e) => scrollTo(e, "offres")}>{t.nav.pricing}</a>
+              <button className="vt-link" onClick={signIn}>{t.nav.signIn}</button>
+              <div className="vt-lang" role="group" aria-label="Langue / Language">
+                {(["fr", "en"] as Lang[]).map((l) => (
+                  <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
+                ))}
+              </div>
+              <button className="vt-btn vt-btn-amber" onClick={start}>{t.nav.start}</button>
+            </div>
+          </nav>
 
-      <header className="hero">
-        <div className="hero-text">
-          <h1>Le rapport de finition, terminé avant de quitter le chantier.</h1>
-          <p>
-            Une photo et une phrase par défaut. {BRAND} classe, numérote et met en page. Vous envoyez un PDF propre
-            par WhatsApp, et vous suivez ce qui a été corrigé.
-          </p>
-          <div className="hero-cta">
-            <button className="btn primary big" onClick={start}>Créer mon premier rapport</button>
-            <span className="muted">Gratuit, sans carte bancaire. Prêt en une minute.</span>
-          </div>
+          <header className="vt-hero">
+            <div className="vt-hero-text">
+              <h1>{t.hero.h1}</h1>
+              <p>{t.hero.lead}</p>
+              <div className="vt-cta-row">
+                <button className="vt-btn vt-btn-amber vt-big vt-shine" onClick={start}>{t.hero.cta}</button>
+                <span className="vt-note">{t.hero.note[0]}<br />{t.hero.note[1]}</span>
+              </div>
+            </div>
+            <Demo lang={lang} />
+          </header>
         </div>
-        <Sheet />
-      </header>
+      </div>
 
-      <section className="band">
-        <h2>Trois gestes, et le rapport est fait</h2>
-        <ol className="steps">
-          {STEPS.map(([title, text]) => (
-            <li key={title}><h3>{title}</h3><p>{text}</p></li>
+      <div className="vt-marquee" aria-hidden="true">
+        <div className="vt-track">
+          {[...t.trades, ...t.trades].map((trade, i) => (
+            <span key={i}>{trade}<i /></span>
+          ))}
+        </div>
+      </div>
+
+      <div className="vt-promises">
+        <div className="vt-wrap vt-cols">
+          {t.promises.map(([title, text], i) => (
+            <div key={title} className="vt-promise">
+              <PromiseIcon kind={i} />
+              <div><strong>{title}</strong><span>{text}</span></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <section id="comment" className="vt-wrap vt-section">
+        <h2 className="vt-reveal">{t.steps.title}</h2>
+        <ol className="vt-steps">
+          {t.steps.items.map(([title, text], i) => (
+            <li key={title} className="vt-card vt-reveal vt-lift">
+              <span className="vt-num">{i + 1}</span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
           ))}
         </ol>
       </section>
 
-      <section id="pour-qui" className="band">
-        <h2>Pour tous ceux qui livrent un bâtiment</h2>
-        <dl className="uses">
-          {USES.map(([who, what]) => (
-            <div key={who}><dt>{who}</dt><dd>{what}</dd></div>
-          ))}
-        </dl>
-      </section>
-
-      {plans.length > 0 && (
-        <section id="offres" className="band">
-          <h2>Des offres simples</h2>
-          <p className="lead">Commencez gratuitement, essayez Pro 14 jours sans payer. Paiement par Mobile Money, au mois ou à l'année avec 2 mois offerts.</p>
-          <div className="plans">
-            {plans.map((p) => {
-              const contact = p.key === "entreprise" ? contactLink(`Bonjour, l'offre Entreprise de ${BRAND} m'intéresse.`) : "";
-              return (
-                <article key={p.key} className={p.recommended ? "plan featured" : "plan"}>
-                  {p.recommended && <span className="badge">Recommandé</span>}
-                  <h3>{p.label}</h3>
-                  <p className="price">{p.price_fcfa === 0 ? "0 FCFA" : fcfa(p.price_fcfa)}</p>
-                  <p className="muted small">{p.price_fcfa > 0 ? `par mois, ou ${fcfa(p.price_year_fcfa ?? p.price_fcfa * 10)} par an` : "Sans limite de durée"}</p>
-                  <p className="muted">{p.tagline}</p>
-                  <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-                  {contact ? (
-                    <a className="btn" href={contact}>Nous contacter</a>
-                  ) : (
-                    <button className={p.recommended ? "btn primary" : "btn"} onClick={start}>
-                      {p.price_fcfa === 0 ? "Commencer" : "Essayer 14 jours"}
-                    </button>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-          {plans[0]?.details && (
-            <div className="compare-wrap">
-              <table className="compare">
-                <caption>Ce que comprend chaque offre</caption>
-                <thead>
-                  <tr><th scope="col"><span className="sr">Fonction</span></th>{plans.map((p) => <th key={p.key} scope="col">{p.label}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {Object.keys(plans[0].details).map((row) => (
-                    <tr key={row}>
-                      <th scope="row">{row}</th>
-                      {plans.map((p) => {
-                        const v = p.details?.[row];
-                        return (
-                          <td key={p.key} className={p.recommended ? "hl" : ""}>
-                            {v === true ? <span className="yes" aria-label="Inclus">✓</span> : v === false ? <span className="no" aria-label="Non inclus">—</span> : v}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="muted small">Au-delà de 20 utilisateurs, nous établissons un devis. Paiement par Mobile Money ; à l'échéance, sans renouvellement, le compte repasse en Gratuit et rien n'est supprimé.</p>
-            </div>
-          )}
-        </section>
-      )}
-
-      {TRUSTED.length > 0 && (
-        <section className="band">
-          <h2>Ils nous font confiance</h2>
-          <ul className="trusted">
-            {TRUSTED.map((t) => (
-              <li key={t.name}>{t.logo ? <img src={t.logo} alt={t.name} /> : t.name}</li>
+      <section className="vt-wrap vt-section vt-ai">
+        <div className="vt-ai-text">
+          <h2 className="vt-reveal">{t.ai.title}</h2>
+          <p className="vt-lead">{t.ai.lead}</p>
+          <ul className="vt-checks">
+            {t.ai.items.map(([title, text]) => (
+              <li key={title}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+                <div><strong>{title}</strong><span>{text}</span></div>
+              </li>
             ))}
           </ul>
-        </section>
-      )}
+        </div>
+        <div className="vt-paper vt-reveal" aria-hidden="true">
+          <div className="vt-paper-head">
+            <div><strong>{t.ai.sheet.title}</strong><span>{t.ai.sheet.meta}</span></div>
+            <img src="/icon.svg" alt="" />
+          </div>
+          <b className="vt-paper-label">{t.ai.sheet.summary}</b>
+          <p>{t.ai.sheet.p1}</p>
+          <p><span className="vt-hl">{t.ai.sheet.p2}</span></p>
+          <div className="vt-paper-rows">
+            {t.ai.sheet.rows.map(([label, state, kind], i) => (
+              <div key={label}>
+                <b>{i + 1}</b><span>{label}</span>
+                <span className={`vt-state ${kind}`}>{kind === "urgent" && <i className="vt-ping" />}{state}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
-      <section className="band">
-        <h2>Questions fréquentes</h2>
-        <div className="faq">
-          {FAQ.map(([q, a]) => (
-            <details key={q}><summary>{q}</summary><p>{a}</p></details>
+      <section className="vt-after">
+        <div className="vt-wrap vt-section">
+          <h2 className="vt-reveal">{t.after.title}</h2>
+          <div className="vt-cols vt-after-cols">
+            {t.after.items.map(([title, text]) => (
+              <div key={title} className="vt-reveal"><h3>{title}</h3><p>{text}</p></div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="pour-qui" className="vt-wrap vt-section">
+        <h2 className="vt-reveal">{t.who.title}</h2>
+        <div className="vt-who">
+          {t.who.items.map(([title, text]) => (
+            <div key={title} className="vt-card vt-reveal vt-lift vt-topline"><h3>{title}</h3><p>{text}</p></div>
           ))}
         </div>
       </section>
 
-      <section className="closing">
-        <h2>Votre prochaine visite de chantier peut être la dernière faite au carnet.</h2>
-        <button className="btn accent big" onClick={start}>Créer mon premier rapport</button>
+      {plans.length > 0 && (
+        <div className="vt-pricing">
+          <section id="offres" className="vt-wrap vt-section">
+            <h2 className="vt-reveal">{t.pricing.title}</h2>
+            <p className="vt-lead">{t.pricing.lead}</p>
+            <div className="vt-plans">
+              {plans.map((p) => {
+                const tr = lang === "en" ? PLAN_EN[p.key] : undefined;
+                const label = tr?.label ?? p.label;
+                const contact = p.key === "entreprise" ? contactLink(t.pricing.contactMessage) : "";
+                return (
+                  <article key={p.key} className={`vt-plan vt-reveal vt-lift${p.recommended ? " featured" : ""}`}>
+                    <div className="vt-plan-head">
+                      <h3>{label}</h3>
+                      {p.recommended && <span className="vt-badge">{t.pricing.recommended}</span>}
+                    </div>
+                    <div>
+                      <span className="vt-price">{p.price_fcfa === 0 ? "0 FCFA" : fcfa(p.price_fcfa)}</span>
+                      <span className="vt-per">
+                        {p.price_fcfa > 0 ? t.pricing.per(fcfa(p.price_year_fcfa ?? p.price_fcfa * 10)) : t.pricing.free}
+                      </span>
+                    </div>
+                    <p className="vt-per">{tr?.tagline ?? p.tagline}</p>
+                    <ul>{(tr?.features ?? p.features).map((f) => <li key={f}>{f}</li>)}</ul>
+                    {contact ? (
+                      <a className="vt-btn vt-plan-btn" href={contact}>{t.pricing.ctaContact}</a>
+                    ) : (
+                      <button className="vt-btn vt-plan-btn" onClick={start}>
+                        {p.price_fcfa === 0 ? t.pricing.ctaFree : t.pricing.ctaTrial}
+                      </button>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+            <p className="vt-small">{t.pricing.foot}</p>
+          </section>
+        </div>
+      )}
+
+      {TRUSTED.length > 0 && (
+        <section className="vt-wrap vt-section">
+          <h2 className="vt-reveal">{t.trusted}</h2>
+          <ul className="vt-trusted">
+            {TRUSTED.map((c) => <li key={c.name}>{c.logo ? <img src={c.logo} alt={c.name} /> : c.name}</li>)}
+          </ul>
+        </section>
+      )}
+
+      <section className="vt-faq">
+        <div className="vt-wrap vt-narrow vt-section">
+          <h2 className="vt-reveal">{t.faq.title}</h2>
+          <div>
+            {t.faq.items.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}<span className="vt-plus" aria-hidden="true">+</span></summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
       </section>
 
-      <footer className="site-foot">
-        <span>
-          {BRAND}, rapports de finition assistés pour le bâtiment.
-          <span className="foot-contact">
-            {CONTACT_PHONES.map((p) => (
-              <a key={p.number} href={`https://wa.me/${p.whatsapp}`}>{p.label} {p.number}</a>
-            ))}
-            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-          </span>
-        </span>
-        <span className="foot-links">
-          <a href="#/cgu">Conditions d'utilisation</a>
-          <a href="#/confidentialite">Confidentialité</a>
-          <button className="link" onClick={() => go("/connexion")}>Se connecter</button>
-        </span>
+      <section className="vt-closing">
+        <div className="vt-wrap vt-section">
+          <h2 className="vt-reveal">{t.closing}</h2>
+          <button className="vt-btn vt-btn-navy vt-big vt-shine" onClick={start}>{t.hero.cta}</button>
+        </div>
+      </section>
+
+      <footer className="vt-foot">
+        <div className="vt-wrap">
+          <div className="vt-foot-about">
+            <img src="/logo-blanc.svg" alt={BRAND} />
+            <span>{t.foot.about}</span>
+          </div>
+          <div className="vt-foot-cols">
+            <div>
+              <strong>{t.foot.whatsapp}</strong>
+              {CONTACT_PHONES.map((p) => <a key={p.number} href={`https://wa.me/${p.whatsapp}`}>{p.label} {p.number}</a>)}
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            </div>
+            <div>
+              <strong>{t.foot.info}</strong>
+              <a href="#/cgu">{t.foot.terms}</a>
+              <a href="#/confidentialite">{t.foot.privacy}</a>
+              <button className="vt-link" onClick={signIn}>{t.nav.signIn}</button>
+            </div>
+          </div>
+        </div>
       </footer>
     </div>
   );
@@ -182,33 +241,106 @@ function scrollTo(e: React.MouseEvent, id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 }
 
-/** Le produit lui-même en vedette : une feuille de rapport, dont le premier défaut vient d'être corrigé. */
-function Sheet() {
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** La démonstration du haut de page : une dictée devient trois défauts complets, en boucle. */
+function Demo({ lang }: { lang: Lang }) {
+  const d = TEXTS[lang].demo;
+  const full = d.sentence.length;
+  const [chars, setChars] = useState(full);
+  const [shown, setShown] = useState(3);
+  const [stamp, setStamp] = useState(true);
+  const timers = useRef<number[]>([]);
+
+  const stop = () => {
+    timers.current.forEach((id) => { clearInterval(id); clearTimeout(id); });
+    timers.current = [];
+  };
+
+  const play = () => {
+    stop();
+    if (reducedMotion()) {
+      setChars(full); setShown(3); setStamp(true);
+      return;
+    }
+    setChars(0); setShown(0); setStamp(false);
+    let n = 0;
+    const tick = window.setInterval(() => {
+      n = Math.min(full, n + 2);
+      setChars(n);
+      if (n >= full) {
+        clearInterval(tick);
+        [1, 2, 3].forEach((k) => timers.current.push(window.setTimeout(() => setShown(k), 500 + k * 450)));
+        timers.current.push(window.setTimeout(() => setStamp(true), 3200));
+        timers.current.push(window.setTimeout(play, 9500)); // la démonstration tourne en boucle
+      }
+    }, 38);
+    timers.current.push(tick);
+  };
+
+  useEffect(() => {
+    play();
+    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+
+  const typing = chars < full;
   return (
-    <div className="sheet" aria-hidden="true">
-      <div className="sheet-head">
-        <strong>Rapport de finition</strong>
-        <span>Villa Odza, Yaoundé</span>
+    <div className="vt-demo-wrap">
+      <div className="vt-glow" aria-hidden="true" />
+      <div className="vt-float vt-float-wa" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7" /></svg>{TEXTS[lang].hero.sent}
       </div>
-      <div className="sheet-bar"><div /></div>
-      <ul>
-        <li className="fixed">
-          <span className="n">1</span>
-          <div><b>Fuite sous l'évier de la cuisine</b><small>Plomberie, cuisine</small></div>
-          <span className="stamp">Corrigé</span>
-        </li>
-        <li>
-          <span className="n">2</span>
-          <div><b>Coulures de peinture sur le mur du salon</b><small>Peinture, salon</small></div>
-          <span className="todo">À corriger</span>
-        </li>
-        <li>
-          <span className="n">3</span>
-          <div><b>Prise manquante dans la chambre 2</b><small>Électricité, chambre 2</small></div>
-          <span className="todo urgent">Urgent</span>
-        </li>
-      </ul>
-      <div className="sheet-foot">1 sur 3 corrigé</div>
+      <div className="vt-float vt-float-amber" aria-hidden="true">{TEXTS[lang].hero.many}</div>
+      <div className="vt-demo">
+        <div className="vt-demo-head">
+          <div><strong>{d.site}</strong><span>{d.report}</span></div>
+          <button onClick={play}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v4" /></svg>
+            {d.replay}
+          </button>
+        </div>
+        <div className="vt-bubble" aria-live="off">
+          <span className="vt-bubble-label">
+            {d.dictation}
+            {typing && <span className="vt-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
+          </span>
+          {d.sentence.slice(0, chars)}
+          {typing && <span className="vt-caret" />}
+        </div>
+        {!typing && shown < 3 && <span className="vt-muted">{d.writing}</span>}
+        {d.defects.map((x, i) =>
+          i < shown ? (
+            <div key={x.title} className="vt-defect vt-pop">
+              {i === 0 && stamp && <span className="vt-stamp">{d.fixed}</span>}
+              <span className="vt-dot">{i + 1}</span>
+              <div>
+                <strong>{x.title}</strong>
+                <div className="vt-chips">
+                  <span>{x.lot}</span><span>{x.place}</span>
+                  <span className={x.major ? "major" : ""}>{x.sev}</span>
+                  <em>{d.due} {x.due}</em>
+                </div>
+                <small>{d.todo} {x.action}</small>
+              </div>
+            </div>
+          ) : (
+            <div key={x.title} className="vt-slot" aria-hidden="true"><i /><span><b /><b /></span></div>
+          ),
+        )}
+        {stamp && (
+          <div className="vt-progress"><div><i /></div>{d.progress}</div>
+        )}
+      </div>
     </div>
   );
+}
+
+function PromiseIcon({ kind }: { kind: number }) {
+  const paths = [
+    "M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.6M12 20h.01",
+    "M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z",
+    "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
+  ];
+  return <svg className="vt-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[kind]} /></svg>;
 }
