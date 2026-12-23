@@ -1,6 +1,6 @@
 # Mettre Reserva en ligne sur reserva.psikalab.space
 
-Serveur visé : Ubuntu 22.04 ou 24.04 (ou Debian 12), adresse 169.58.220.165.
+Serveur visé : Ubuntu 22.04 ou 24.04 (ou Debian 12), adresse 185.183.54.104.
 Durée : une vingtaine de minutes, dont l'essentiel en téléchargements.
 
 ## 1. Vérifier le nom de domaine
@@ -11,9 +11,9 @@ Depuis votre ordinateur :
 nslookup reserva.psikalab.space
 ```
 
-La réponse doit donner **169.58.220.165**. Si elle donne une autre adresse, ou rien :
+La réponse doit donner **185.183.54.104**. Si elle donne une autre adresse, ou rien :
 dans la zone DNS de psikalab.space (chez Hostinger si le domaine y est géré), créez ou corrigez
-un enregistrement **A** : nom `reserva`, valeur `169.58.220.165`. La propagation prend de quelques
+un enregistrement **A** : nom `reserva`, valeur `185.183.54.104`. La propagation prend de quelques
 minutes à quelques heures.
 
 Sans cela, l'installation marche mais s'arrête avant le HTTPS, et l'appareil photo, la dictée
@@ -27,7 +27,7 @@ Le zip contient le site déjà compilé : le serveur n'a besoin ni de Node.js ni
 Depuis votre ordinateur, envoyez-le sur le serveur (remplacez `utilisateur` par votre compte SSH) :
 
 ```bash
-scp reserva-web-*.zip utilisateur@169.58.220.165:~
+scp reserva-web-*.zip utilisateur@185.183.54.104:~
 ```
 
 Puis, connecté au serveur en SSH :
