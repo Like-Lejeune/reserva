@@ -1,6 +1,7 @@
 {
   "name": "Reserva — rapports de finition",
   "short_name": "Reserva",
+  "description": "Rapports de finition assistés par l'IA pour le bâtiment.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f5f7",

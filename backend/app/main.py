@@ -57,7 +57,8 @@ def create_app() -> FastAPI:
 
     web = get_settings().web_dir.resolve()
     if (web / "index.html").exists():
-        @app.get("/{path:path}", include_in_schema=False)
+        # GET et HEAD : certains robots d'aperçu de liens interrogent d'abord la page en HEAD.
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def spa(path: str) -> FileResponse:
             if path.startswith("api/"):
                 raise HTTPException(404, "Route inconnue")
