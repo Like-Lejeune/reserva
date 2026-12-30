@@ -177,10 +177,10 @@ export function ChantierCanvas({ lang }: { lang: Lang }) {
       return nav ? Math.ceil((nav.getBoundingClientRect().height + 16) / cs) : 0;
     };
 
-    /** Rectangles (en px du canevas) que le fond ne doit pas mettre en avant : le texte et la carte. */
+    /** Rectangles (en px du canevas) que le fond ne doit pas mettre en avant : le texte, le menu et les engagements. */
     const blocked = () => {
       const base = canvas.getBoundingClientRect();
-      return Array.from(host.querySelectorAll<HTMLElement>(".vt-hero-text, .vt-demo-wrap, .vt-nav")).map((el) => {
+      return Array.from(host.querySelectorAll<HTMLElement>(".vt-hero-text, .vt-demo-wrap, .vt-nav, .vt-facts")).map((el) => {
         const r = el.getBoundingClientRect();
         return { x0: r.left - base.left, y0: r.top - base.top, x1: r.right - base.left, y1: r.bottom - base.top };
       });
