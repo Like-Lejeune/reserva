@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { go } from "../lib/nav";
 import { BRAND, CONTACT_EMAIL, CONTACT_PHONES, TRUSTED, contactLink } from "../lib/site";
 import { fcfa, type Plan } from "../lib/types";
+import { ChantierCanvas } from "./ChantierCanvas";
 import { PLAN_EN, TEXTS, initialLang, rememberLang, type Lang } from "../lib/vitrine-i18n";
 
 export function Landing() {
@@ -26,6 +27,7 @@ export function Landing() {
   return (
     <div className="vt">
       <div className="vt-top vt-grid">
+        <ChantierCanvas lang={lang} />
         <div className="vt-wrap">
           <nav className="vt-nav" aria-label={lang === "fr" ? "Menu principal" : "Main menu"}>
             <a href="#/" className="vt-brand"><img src="/logo-blanc.svg" alt={BRAND} /></a>

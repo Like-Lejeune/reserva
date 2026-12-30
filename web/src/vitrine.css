@@ -29,7 +29,9 @@
 .vt :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 /* Haut de page */
-.vt-top { background-color: var(--navy); color: #fff; }
+.vt-top { background-color: var(--navy); color: #fff; position: relative; overflow: hidden; }
+.vt-top > .vt-wrap { position: relative; z-index: 1; }
+.vt-chantier { position: absolute; inset: 0; pointer-events: none; }
 .vt-grid { background-image: linear-gradient(rgba(244, 194, 107, .07) 1px, transparent 1px),
   linear-gradient(90deg, rgba(244, 194, 107, .07) 1px, transparent 1px); background-size: 32px 32px; animation: vt-drift 6s linear infinite; }
 .vt-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
@@ -40,7 +42,7 @@
 .vt-lang { display: flex; border: 1px solid #4a6283; border-radius: 999px; overflow: hidden; }
 .vt-lang button { background: none; border: 0; color: #dce3ec; font-weight: 700; font-size: 14px; padding: 8px 12px; min-height: 36px; }
 .vt-lang button[aria-pressed="true"] { background: #dce3ec; color: var(--navy); }
-.vt-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 56px; padding: 56px 0 96px; }
+.vt-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 56px; padding: 56px 0 150px; }
 .vt-hero-text { flex: 1.25 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .vt-hero h1 { font-size: clamp(40px, 5.4vw, 70px); line-height: 0.98; letter-spacing: -0.02em; }
 .vt-hero-text p { font-size: 20px; line-height: 1.5; color: #c9d3e0; max-width: 34em; text-wrap: pretty; }
