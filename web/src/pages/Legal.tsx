@@ -1,3 +1,4 @@
+import { GlyphBackground } from "./GlyphBackground";
 import { go } from "../lib/nav";
 import { BRAND, LEGAL, LEGAL_DRAFT } from "../lib/site";
 
@@ -80,6 +81,7 @@ export function Legal({ doc }: { doc: "cgu" | "confidentialite" }) {
   const sections = terms ? TERMS : PRIVACY;
   return (
     <div className="site">
+      <GlyphBackground fixed />
       <nav className="site-nav">
         <a href="#/" className="brand"><img src="/logo.svg" alt={BRAND} className="wordmark" /></a>
         <div className="site-links">

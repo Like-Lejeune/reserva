@@ -1,3 +1,4 @@
+import { GlyphBackground } from "./GlyphBackground";
 import { useState, type FormEvent } from "react";
 import { api, setSession } from "../lib/api";
 import { go } from "../lib/nav";
@@ -32,6 +33,7 @@ export function Login({ mode }: { mode: "login" | "register" }) {
 
   return (
     <main className="login">
+      <GlyphBackground fixed />
       <img src="/icon.svg" alt="" className="logo" />
       <h1>{BRAND}</h1>
       <p className="muted">Vos rapports de finition, en quelques photos.</p>

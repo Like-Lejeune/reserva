@@ -358,3 +358,13 @@ input:disabled { background: var(--bg); color: var(--muted); }
 .summary-text p { margin: 0 0 10px; line-height: 1.5; }
 .summary-text p:last-child { margin-bottom: 0; }
 .chip.late { background: #fdecea; color: var(--warn); }
+
+/* ---------- fond animé en glyphes (GlyphBackground.tsx) : le contenu passe devant ---------- */
+.glyph-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.glyph-bg-fixed { position: fixed; }
+.vt-section, .vt-closing, .vt-foot, .site { position: relative; }
+.vt-section > :not(.glyph-bg), .vt-closing > :not(.glyph-bg), .vt-foot > :not(.glyph-bg),
+.site > :not(.glyph-bg), .login > :not(.glyph-bg) { position: relative; z-index: 1; }
+.site { min-height: 100vh; }
+/* Dernier titre : la page finit avant 28 % de défilement, il doit être entièrement visible dès son entrée. */
+.vt .vt-closing .vt-reveal { animation-range: entry 0% entry 100%; }

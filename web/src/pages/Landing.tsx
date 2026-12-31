@@ -6,6 +6,7 @@ import { go } from "../lib/nav";
 import { BRAND, CONTACT_EMAIL, CONTACT_PHONES, TRUSTED, contactLink } from "../lib/site";
 import { fcfa, type Plan } from "../lib/types";
 import { ChantierCanvas } from "./ChantierCanvas";
+import { GlyphBackground } from "./GlyphBackground";
 import { PLAN_EN, TEXTS, initialLang, rememberLang, type Lang } from "../lib/vitrine-i18n";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -70,6 +71,7 @@ export function Landing() {
       </div>
 
       <section id="comment" className="vt-section">
+        <GlyphBackground />
         <div className="vt-wrap">
           <div className="vt-head">
             <h2 className="vt-reveal">{t.how.title}</h2>
@@ -91,6 +93,7 @@ export function Landing() {
       </section>
 
       <section className="vt-section vt-band">
+        <GlyphBackground />
         <div className="vt-wrap vt-split">
           <div className="vt-split-text">
             <h2 className="vt-reveal">{t.message.title}</h2>
@@ -118,6 +121,7 @@ export function Landing() {
       <Funnel lang={lang} />
 
       <section className="vt-section vt-band">
+        <GlyphBackground />
         <div className="vt-wrap vt-split">
           <div className="vt-split-text">
             <h2 className="vt-reveal">{t.ai.title}</h2>
@@ -144,6 +148,7 @@ export function Landing() {
       </section>
 
       <section id="entreprises" className="vt-section">
+        <GlyphBackground />
         <div className="vt-wrap">
           <div className="vt-head">
             <h2 className="vt-reveal">{t.business.title}</h2>
@@ -160,6 +165,7 @@ export function Landing() {
 
       {plans.length > 0 && (
         <section id="offres" className="vt-section vt-band">
+          <GlyphBackground />
           <div className="vt-wrap">
             <div className="vt-head">
               <h2 className="vt-reveal">{t.pricing.title}</h2>
@@ -201,6 +207,7 @@ export function Landing() {
 
       {TRUSTED.length > 0 && (
         <section className="vt-section">
+          <GlyphBackground />
           <div className="vt-wrap">
             <h2 className="vt-reveal">{t.trusted}</h2>
             <ul className="vt-trusted">
@@ -211,6 +218,7 @@ export function Landing() {
       )}
 
       <section className="vt-section">
+        <GlyphBackground />
         <div className="vt-wrap vt-narrow">
           <h2 className="vt-reveal">{t.faq.title}</h2>
           <div className="vt-faq">
@@ -225,6 +233,7 @@ export function Landing() {
       </section>
 
       <section className="vt-closing">
+        <GlyphBackground />
         <div className="vt-wrap">
           <h2 className="vt-reveal"><span>{t.closing.a}</span> <span className="vt-h1-dim">{t.closing.b}</span></h2>
           <div className="vt-cta-row">
@@ -235,6 +244,7 @@ export function Landing() {
       </section>
 
       <footer className="vt-foot">
+        <GlyphBackground />
         <div className="vt-wrap">
           <div className="vt-foot-about">
             <img src="/logo-blanc.svg" alt={BRAND} />
@@ -344,6 +354,7 @@ function Funnel({ lang }: { lang: Lang }) {
   const max = Math.max(...f.steps.map(([n]) => n));
   return (
     <section className="vt-section">
+      <GlyphBackground />
       <div className="vt-wrap">
         <div className="vt-head">
           <h2 className="vt-reveal">{f.title}</h2>

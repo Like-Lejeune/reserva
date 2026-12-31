@@ -1,3 +1,4 @@
+import { GlyphBackground } from "./GlyphBackground";
 import { useState, type FormEvent } from "react";
 import { api, setSession } from "../lib/api";
 import { go } from "../lib/nav";
@@ -50,6 +51,7 @@ export function Forgot() {
 
   return (
     <main className="login">
+      <GlyphBackground fixed />
       <h1>Mot de passe oublié</h1>
       {step === "ask" ? (
         <form onSubmit={ask} className="card stack">
