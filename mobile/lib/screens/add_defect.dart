@@ -53,14 +53,14 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
       if (mounted) setState(() => _listening = false);
       return;
     }
-    final available = await _speech.initialize(
-      onStatus: (status) {
-        if ((status == 'done' || status == 'notListening') && mounted) setState(() => _listening = false);
-      },
-      onError: (_) {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
+    final available = await _speech.initialize();
+    // L'écoute est partagée avec le mode visite : on branche cet écran à chaque fois.
+    _speech.statusListener = (status) {
+      if ((status == 'done' || status == 'notListening') && mounted) setState(() => _listening = false);
+    };
+    _speech.errorListener = (_) {
+      if (mounted) setState(() => _listening = false);
+    };
     if (!available) {
       if (mounted) {
         ScaffoldMessenger.of(context)

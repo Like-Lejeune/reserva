@@ -25,7 +25,7 @@ from app.models import (ROLES, Company, DispatchLog, Media, Organization, Projec
 from app.plans import check_can_create_report, check_can_store, check_feature, plan_of
 from app.report import PdfUnavailable, render_report
 from app.schemas import (CompanyIn, DispatchIn, ProjectIn, ProjectPatch, ReserveIn, StatusChange, StructureIn, SyncPush,
-                         VisitIn)
+                         VisitIn, VisitNoteIn)
 
 router = APIRouter(prefix="/api")
 OPEN_STATUSES = ("ouverte", "refusee")
@@ -430,6 +430,19 @@ def ai_structure(body: StructureIn, user: User = Writer, db: Session = Depends(g
     drafts, usage = provider.analyze(body.text)
     charged = charge(db, org, user, "structure", usage)
     return {"draft": drafts[0], "drafts": drafts, **_billing_view(org, charged, notice)}
+
+
+@router.post("/ai/visit")
+def ai_visit(body: VisitNoteIn, user: User = Writer, db: Session = Depends(get_session)) -> dict:
+    """Visite parlée -> défauts proposés, chacun avec le moment où il a été dit.
+
+    Rien n'est enregistré ici : le technicien relit, ajoute ses photos, puis l'application envoie ses défauts.
+    """
+    org = db.get(Organization, user.org_id)
+    provider, notice = _provider_for(org)
+    drafts, ignored, usage = provider.analyze_visit(body.segments)
+    charged = charge(db, org, user, "structure", usage)
+    return {"drafts": drafts, "ignored": ignored, **_billing_view(org, charged, notice)}
 
 
 @router.post("/ai/transcribe")

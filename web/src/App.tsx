@@ -9,6 +9,7 @@ import { AddDefect } from "./pages/AddDefect";
 import { Artisans } from "./pages/Artisans";
 import { Forgot } from "./pages/Forgot";
 import { Legal } from "./pages/Legal";
+import { Visit } from "./pages/Visit";
 import { Workspace } from "./pages/Workspace";
 import { Admin } from "./pages/Admin";
 import { DefectPage } from "./pages/DefectPage";
@@ -107,6 +108,8 @@ export function App() {
   let page;
   let section = "rapports";
   if (route[0] === "r" && route[1] && route[2] === "ajouter") page = <AddDefect projectId={route[1]} />;
+  else if (route[0] === "r" && route[1] && (route[2] === "visite" || route[2] === "voix"))
+    page = <Visit key={route[2]} projectId={route[1]} withCamera={route[2] === "visite"} />;
   else if (route[0] === "r" && route[1] && route[2] === "artisans") page = <Artisans projectId={route[1]} />;
   else if (route[0] === "r" && route[1]) page = <Report projectId={route[1]} />;
   else if (route[0] === "espace") (page = <Workspace />), (section = "compte");

@@ -377,3 +377,41 @@ input:disabled { background: var(--bg); color: var(--muted); }
 .lang-switch button[aria-pressed="true"] { background: var(--brand); color: #fff; }
 .login .lang-switch { align-self: center; }
 .side-foot .lang-switch { align-self: flex-start; margin-bottom: 12px; }
+
+/* ---------- ajouter au rapport : visite, voix, un défaut ---------- */
+.dock {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 5;
+  width: min(528px, calc(100% - 24px)); display: flex; gap: 6px; padding: 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 6px 18px rgb(31 58 95 / 0.25);
+}
+.dock button { flex: 1; min-height: 58px; border: 0; border-radius: 14px; background: none; color: var(--brand); font-weight: 700; font-size: 0.95rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.dock button span { font-size: 1.15rem; line-height: 1.2; }
+.dock .main { background: var(--brand); color: #fff; flex: 1.4; }
+.dock button:focus-visible { outline: 3px solid var(--accent); }
+@media (min-width: 900px) { .dock { left: calc(50% + 120px); } }
+
+/* ---------- visite parlée ---------- */
+.visit-how { margin: 0; padding-left: 34px; line-height: 1.5; }
+.visit-how li + li { margin-top: 8px; }
+.visit-top { display: flex; align-items: center; gap: 10px; min-height: 48px; font-variant-numeric: tabular-nums; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: #b9c1cc; }
+.dot.on { background: var(--warn); animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
+.visit-video { position: relative; border-radius: 16px; overflow: hidden; background: #000; height: 42vh; }
+.visit-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.visit-video .flash { position: absolute; inset: 0; background: #fff; opacity: 0.8; }
+.visit-said { min-height: 120px; }
+.visit-said p { margin: 0 0 8px; line-height: 1.4; }
+.visit-said small { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.visit-type .btn { flex: none; }
+.visit-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; padding: 10px 0 calc(14px + env(safe-area-inset-bottom)); background: var(--bg); }
+.visit-actions > :last-child { grid-column: 3; }
+.visit-actions .shutter { grid-column: 2; }
+.shutter { position: relative; width: 76px; height: 76px; border-radius: 50%; border: 4px solid var(--brand); background: #fff; font-size: 1.7rem; cursor: pointer; }
+.shutter b { position: absolute; top: -6px; right: -6px; min-width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: var(--ink); font-size: 0.85rem; display: grid; place-items: center; }
+.visit-shots { display: flex; flex-wrap: wrap; gap: 10px; }
+.visit-shots figure { margin: 0; width: 132px; display: flex; flex-direction: column; gap: 6px; }
+.visit-shots img { width: 132px; height: 99px; object-fit: cover; border-radius: 10px; }
+.visit-shots select { min-height: 44px; padding: 6px 8px; font-size: 0.85rem; }
+.visit-shots .add { width: 132px; height: 99px; border: 2px dashed #b9c1cc; border-radius: 10px; background: #fff; font-weight: 600; color: var(--brand); cursor: pointer; }

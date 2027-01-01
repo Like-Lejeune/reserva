@@ -138,6 +138,18 @@ class StructureIn(BaseModel):
     text: str = Field(min_length=1)
 
 
+class Spoken(BaseModel):
+    """Une phrase dite pendant la visite, avec son moment (secondes depuis le début)."""
+
+    text: str = Field(max_length=4000)
+    start: float = 0
+    end: float = 0
+
+
+class VisitNoteIn(BaseModel):
+    segments: list[Spoken] = Field(min_length=1, max_length=1000)
+
+
 class ReserveDraft(BaseModel):
     """Proposition de l'IA à partir d'une note vocale ; l'ingénieur valide toujours."""
 
@@ -148,6 +160,14 @@ class ReserveDraft(BaseModel):
     severity: Severity = "mineure"
     due_in_days: int = 15  # délai conseillé pour lever le défaut
     provider: str = ""
+
+
+class VisitDraft(ReserveDraft):
+    """Un défaut tiré d'une visite parlée : ce qui a été dit, et quand, pour y rattacher les photos."""
+
+    transcript: str = ""
+    start: float = 0
+    end: float = 0
 
 
 class DispatchIn(BaseModel):

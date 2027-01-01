@@ -110,7 +110,7 @@ export function Report({ projectId }: { projectId: string }) {
       <Synthesis project={project} count={defects.length} />
 
       {defects.length === 0 && (
-        <p className="empty">{tr("Prenez une photo du premier défaut : appuyez sur le bouton en bas.")}</p>
+        <p className="empty">{tr("Visite : marchez, parlez et prenez des photos, l'IA rédige les défauts. Voix : parlez, puis ajoutez des photos si vous voulez. Ou notez un seul défaut.")}</p>
       )}
 
       <ul className="list">
@@ -123,7 +123,11 @@ export function Report({ projectId }: { projectId: string }) {
 
       <button className="link danger" onClick={remove}>{tr("Supprimer ce rapport")}</button>
 
-      <button className="fab" onClick={() => go(`/r/${projectId}/ajouter`)}>{tr("+ Ajouter un défaut")}</button>
+      <nav className="dock" aria-label={tr("Ajouter au rapport")}>
+        <button className="main" onClick={() => go(`/r/${projectId}/visite`)}><span aria-hidden="true">🚶</span>{tr("Visite")}</button>
+        <button onClick={() => go(`/r/${projectId}/voix`)}><span aria-hidden="true">🎤</span>{tr("Voix")}</button>
+        <button onClick={() => go(`/r/${projectId}/ajouter`)}><span aria-hidden="true">＋</span>{tr("Un défaut")}</button>
+      </nav>
     </main>
   );
 }

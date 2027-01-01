@@ -14,6 +14,7 @@ PERMISSIONS = [
     "android.permission.RECORD_AUDIO",
 ]
 QUERIES = """
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
         <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
         <intent><action android:name="android.intent.action.SEND"/><data android:mimeType="text/plain"/></intent>"""

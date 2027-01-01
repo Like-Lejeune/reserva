@@ -8,8 +8,9 @@ import { useEffect, useState } from "react";
 import { api, ApiError, getSession, setSession } from "./api";
 import { inDays, type Defect, type Photo, type Project } from "./types";
 import { tr } from "./i18n";
+import type { Remark, Shot, VisitDraft } from "./visit";
 
-type StoreName = "projects" | "defects" | "photos";
+type StoreName = "projects" | "defects" | "photos" | "visits";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 let dbOwner = "";
@@ -20,14 +21,23 @@ function openDb(): Promise<IDBDatabase> {
   dbOwner = owner;
   // Une base par compte : deux personnes sur le même téléphone ne voient pas les rapports de l'autre.
   dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(`reserva-${owner}`, 1);
-    req.onupgradeneeded = () => {
+    const req = indexedDB.open(`reserva-${owner}`, 2);
+    req.onupgradeneeded = (e) => {
       const db = req.result;
-      db.createObjectStore("projects", { keyPath: "id" });
-      db.createObjectStore("defects", { keyPath: "id" }).createIndex("project_id", "project_id");
-      db.createObjectStore("photos", { keyPath: "id" }).createIndex("reserve_id", "reserve_id");
+      if (e.oldVersion < 1) {
+        db.createObjectStore("projects", { keyPath: "id" });
+        db.createObjectStore("defects", { keyPath: "id" }).createIndex("project_id", "project_id");
+        db.createObjectStore("photos", { keyPath: "id" }).createIndex("reserve_id", "reserve_id");
+      }
+      if (e.oldVersion < 2) db.createObjectStore("visits", { keyPath: "project_id" }); // visite en cours
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      req.result.onversionchange = () => {
+        req.result.close();
+        dbPromise = null;
+      };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
   return dbPromise;
@@ -191,7 +201,7 @@ export function newDefect(projectId: string): Defect {
 }
 
 /** Réduit la photo à 1600 px avant de la garder : moins de mémoire, moins de données mobiles. */
-async function shrink(file: Blob): Promise<Blob> {
+export async function shrink(file: Blob): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
@@ -209,6 +219,37 @@ async function shrink(file: Blob): Promise<Blob> {
 export async function addPhoto(defectId: string, kind: Photo["kind"], file: Blob): Promise<void> {
   const photo: Photo = { id: crypto.randomUUID(), reserve_id: defectId, kind, blob: await shrink(file), uploaded: false };
   await put("photos", photo);
+  emit();
+  void sync();
+}
+
+// ---------- mode visite ----------
+
+/** La visite en cours est gardée au fur et à mesure : un appel ou une batterie vide ne fait rien perdre. */
+export const loadVisit = (projectId: string) => getOne<VisitDraft>("visits", projectId);
+export const keepVisit = (v: VisitDraft) => put("visits", v);
+export const dropVisit = (projectId: string) => del("visits", projectId);
+
+/** Enregistre d'un coup les remarques relues, dans l'ordre de la visite, avec leurs photos. */
+export async function saveVisit(projectId: string, remarks: Remark[], shots: Shot[]): Promise<void> {
+  const base = Date.now();
+  for (const [i, r] of remarks.entries()) {
+    // Écrite à la main sans classement : l'IA s'en charge à l'envoi.
+    const toSort = !!r.description.trim() && (r.needs_ai || (r.lot === "autre" && r.severity === "mineure" && !r.action));
+    const d: Defect = {
+      ...newDefect(projectId),
+      location: r.location, lot: r.lot, description: r.description || r.transcript, action: r.action, severity: r.severity,
+      transcript: toSort ? r.description : r.transcript, due_date: toSort ? undefined : inDays(r.due_in_days),
+      needs_ai: toSort, needs_photo_ai: !r.description.trim() && !r.transcript.trim() && r.photos.length > 0,
+      updated_at: new Date(base + i).toISOString(), dirty: true,
+    };
+    await put("defects", d);
+    for (const id of r.photos) {
+      const shot = shots.find((s) => s.id === id);
+      if (shot) await put("photos", { id, reserve_id: d.id, kind: "photo_avant", blob: shot.blob, uploaded: false } satisfies Photo);
+    }
+  }
+  await dropVisit(projectId);
   emit();
   void sync();
 }
@@ -305,7 +346,9 @@ async function push(): Promise<void> {
     }
   }
 
-  const dirty = (await getAll<Defect>("defects")).filter((x) => x.dirty && !waiting.has(x.project_id));
+  const dirty = (await getAll<Defect>("defects"))
+    .filter((x) => x.dirty && !waiting.has(x.project_id))
+    .sort((a, b) => a.updated_at.localeCompare(b.updated_at)); // numérotés dans l'ordre de la visite
   // Aide IA : la note dictée devient un ou plusieurs défauts complets (lieu, corps de métier, description
   // propre, travail à faire, gravité, délai) avant l'envoi.
   for (const d of dirty.filter((x) => x.needs_ai && x.transcript.trim() && !x.deleted)) {

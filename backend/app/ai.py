@@ -29,7 +29,7 @@ from app.billing import Usage
 from app.config import Settings, get_settings
 from app.en_notes import AND_EN, FILLERS_EN, ROOMS_EN, SPLIT_EN, canon
 from app.i18n import lang, t
-from app.schemas import ReserveDraft
+from app.schemas import ReserveDraft, Spoken, VisitDraft
 from app.vocab import LOT_KEYWORDS, LOTS, ROOM_KEYWORDS, SEVERITIES, SEVERITY_KEYWORDS
 
 # Délai conseillé pour lever un défaut, selon sa gravité.
@@ -46,6 +46,8 @@ class AIProvider(Protocol):
     def transcribe(self, audio: bytes, filename: str, content_type: str, duration_s: float = 0) -> tuple[str, Usage]: ...
 
     def analyze(self, text: str) -> tuple[list[ReserveDraft], Usage]: ...
+
+    def analyze_visit(self, segments: list[Spoken]) -> tuple[list[VisitDraft], list[str], Usage]: ...
 
     def describe_photo(self, image: bytes, note: str = "") -> tuple[ReserveDraft, Usage]: ...
 
@@ -309,6 +311,42 @@ def _rules_synthesis_en(facts: dict) -> str:
     return "\n\n".join(lines)
 
 
+def rules_visit(segments: list[Spoken]) -> tuple[list[VisitDraft], list[str]]:
+    """Visite parlée -> défauts datés, et phrases non retenues (jamais perdues : l'écran les montre).
+
+    « On est dans la cuisine » ne décrit pas de défaut : la phrase donne le lieu des remarques suivantes.
+    """
+    found: list[dict] = []
+    ignored: list[str] = []
+    location = ""
+    for seg in segments:
+        for i, piece in enumerate(split_note(seg.text)):
+            n = _keys(piece)
+            has_defect = _has(n, DEFECT_TERMS)
+            names_work = any(k in n for kws in LOT_KEYWORDS.values() for k in kws)
+            place = _location(_norm(piece))
+            words = _norm(piece).split()
+            if not has_defect and not place and lang() == "en":  # « now the bathroom », « bedroom 2 »
+                place = next(filter(None, (_location("in " + " ".join(words[k:])) for k in range(len(words)))), "")
+            if not has_defect and place and len(words) <= 8:
+                location = place
+            elif has_defect or (names_work and i == 0):
+                location = place or location
+                found.append({"text": piece, "location": location, "start": seg.start, "end": seg.end})
+            elif found:
+                found[-1]["text"] += f", {piece}"
+                found[-1]["end"] = seg.end
+            else:
+                ignored.append(_restore(piece))
+    drafts = []
+    for f in found:
+        text = _restore(f["text"])
+        d = rules_draft(text, f["location"])
+        data = d.model_dump() | {"description": d.description or text}
+        drafts.append(VisitDraft(**data, transcript=text, start=f["start"], end=f["end"]))
+    return drafts, ignored
+
+
 class RulesProvider:
     name = "rules"
 
@@ -326,6 +364,9 @@ class RulesProvider:
     def structure(self, text: str) -> tuple[ReserveDraft, Usage]:
         drafts, usage = self.analyze(text)
         return drafts[0], usage
+
+    def analyze_visit(self, segments: list[Spoken]) -> tuple[list[VisitDraft], list[str], Usage]:
+        return *rules_visit(segments), Usage()
 
     def describe_photo(self, image: bytes, note: str = "") -> tuple[ReserveDraft, Usage]:
         raise AIUnavailable("La lecture des photos demande l'IA en ligne avec un modèle de vision.")
@@ -347,6 +388,20 @@ _ANALYZE = (
     '"severity" (une valeur parmi : {sev} ; bloquante = sécurité ou usage empêché, majeure = fonctionnement '
     'dégradé ou risque d\'aggravation, mineure = aspect). '
     "N'invente aucun défaut qui ne soit pas dans la note, et n'ajoute aucune cote ni marque."
+)
+
+# Ajouté à la consigne d'analyse quand la note est une visite entière, phrase par phrase.
+_VISIT = (
+    " La note est une visite continue : chaque ligne est une phrase, précédée de son numéro. Une phrase peut "
+    "seulement annoncer la pièce : elle donne alors le lieu des remarques suivantes. Ignore les bavardages. Si le "
+    "technicien se corrige, garde la correction. Ajoute à chaque objet \"from\" et \"to\" : les numéros de la "
+    "première et de la dernière phrase qui décrivent ce défaut."
+)
+_VISIT_EN = (
+    " The note is a continuous visit: each line is one sentence, preceded by its number. A sentence may only "
+    "announce the room: it then gives the location of the remarks that follow. Ignore small talk. If the technician "
+    "corrects themselves, keep the correction. Add to each object \"from\" and \"to\": the numbers of the first and "
+    "last sentences describing that defect."
 )
 
 _PHOTO = (
@@ -478,6 +533,29 @@ class OpenAICompatProvider:
     def structure(self, text: str) -> tuple[ReserveDraft, Usage]:
         drafts, usage = self.analyze(text)
         return drafts[0], usage
+
+    def analyze_visit(self, segments: list[Spoken]) -> tuple[list[VisitDraft], list[str], Usage]:
+        prompt = _prompt(_ANALYZE, _ANALYZE_EN) + (_VISIT_EN if lang() == "en" else _VISIT)
+        lines = "\n".join(f"{i}. {s.text}" for i, s in enumerate(segments, 1))
+        try:
+            content, usage = self._chat(self.s.ai_llm_model, [{"role": "system", "content": prompt},
+                                                              {"role": "user", "content": lines}])
+            items = json.loads(content).get("reserves")
+            if not isinstance(items, list):
+                raise ValueError("réponse inattendue")
+            drafts, used = [], set()
+            for item in (i for i in items if isinstance(i, dict) and i.get("description")):
+                first = min(max(int(item.get("from") or 1), 1), len(segments))
+                last = min(max(int(item.get("to") or first), first), len(segments))
+                said = segments[first - 1:last]
+                used.update(range(first, last + 1))
+                text = " ".join(s.text for s in said)
+                draft = self._to_draft(item, rules_draft(text), self.name)
+                drafts.append(VisitDraft(**draft.model_dump(), transcript=text, start=said[0].start, end=said[-1].end))
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
+            return *rules_visit(segments), Usage()  # l'appel a échoué : rien n'est facturé
+        ignored = [s.text for i, s in enumerate(segments, 1) if i not in used and not _location(_norm(s.text))]
+        return drafts, ignored, usage
 
     def describe_photo(self, image: bytes, note: str = "") -> tuple[ReserveDraft, Usage]:
         if not self.s.ai_vision_model:

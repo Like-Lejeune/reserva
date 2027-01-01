@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 import 'api.dart';
 import 'i18n.dart';
 import 'models.dart';
+import 'visit.dart';
 
 const _uuid = Uuid();
 String _now() => DateTime.now().toUtc().toIso8601String();
@@ -165,6 +166,40 @@ class Store extends ChangeNotifier {
     unawaited(sync());
   }
 
+  /// Enregistre d'un coup les remarques relues, dans l'ordre de la visite, avec leurs photos.
+  Future<void> saveVisit(VisitDraft visit) async {
+    final base = DateTime.now().toUtc();
+    final dir = await _photoDir();
+    var i = 0;
+    for (final r in visit.remarks ?? const <Remark>[]) {
+      final text = r.description.trim();
+      if (text.isEmpty && r.photos.isEmpty) continue;
+      // Écrite à la main sans classement, ou hors connexion : l'IA s'en charge à l'envoi.
+      final toSort = text.isNotEmpty && (r.needsAi || (r.lot == 'autre' && r.severity == 'mineure' && r.action.isEmpty));
+      final d = newDefect(visit.projectId)
+        ..location = r.location.trim()
+        ..lot = r.lot
+        ..description = text.isNotEmpty ? text : r.transcript
+        ..action = r.action
+        ..severity = r.severity
+        ..transcript = toSort ? text : r.transcript
+        ..dueDate = toSort ? '' : inDays(r.dueInDays)
+        ..needsAi = toSort
+        ..needsPhotoAi = text.isEmpty && r.transcript.isEmpty && r.photos.isNotEmpty
+        ..updatedAt = base.add(Duration(milliseconds: i++)).toIso8601String()
+        ..dirty = true;
+      await _put('defects', d.toMap());
+      for (final shot in visit.shots.where((s) => r.photos.contains(s.id))) {
+        final target = p.join(dir.path, '${shot.id}.jpg');
+        await File(shot.path).copy(target);
+        await _put('photos', Photo(id: shot.id, reserveId: d.id, kind: 'photo_avant', path: target).toMap());
+      }
+    }
+    await visit.drop();
+    notifyListeners();
+    unawaited(sync());
+  }
+
   /// Fichier affichable. Les photos prises sur un autre appareil sont téléchargées une fois puis gardées.
   Future<File?> photoFile(Photo photo) async {
     if (photo.path != null && File(photo.path!).existsSync()) return File(photo.path!);
@@ -276,7 +311,7 @@ class Store extends ChangeNotifier {
       }
     }
 
-    final dirty = (await d.query('defects', where: 'dirty = 1'))
+    final dirty = (await d.query('defects', where: 'dirty = 1', orderBy: 'updated_at'))
         .map(Defect.fromMap)
         .where((x) => !waiting.contains(x.projectId))
         .toList();

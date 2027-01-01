@@ -12,6 +12,7 @@ import 'add_defect.dart';
 import 'artisans.dart';
 import 'defect.dart';
 import 'synthesis.dart';
+import 'visit.dart';
 
 class _ReportData {
   _ReportData(this.project, this.defects, this.photos);
@@ -124,19 +125,17 @@ class _ReportScreenState extends State<ReportScreen> {
             ],
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-          floatingActionButton: FloatingActionButton.extended(
-            backgroundColor: brand,
-            foregroundColor: Colors.white,
-            onPressed: () => _open(AddDefectScreen(projectId: project.id)),
-            icon: const Icon(Icons.add_a_photo_outlined),
-            label: Text(tr('Ajouter un défaut'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          floatingActionButton: _Dock(
+            onVisit: () => _open(VisitScreen(projectId: project.id, withCamera: true)),
+            onVoice: () => _open(VisitScreen(projectId: project.id, withCamera: false)),
+            onDefect: () => _open(AddDefectScreen(projectId: project.id)),
           ),
           body: Column(
             children: [
               SyncBanner(onSeePlans: () => _open(const AccountScreen())),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                   children: [
                     Text(
                       defects.isEmpty
@@ -181,7 +180,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       Padding(
                         padding: const EdgeInsets.all(32),
                         child: Text(
-                          tr('Prenez une photo du premier défaut : appuyez sur le bouton en bas.'),
+                          tr("Visite : marchez, parlez et prenez des photos, l'IA rédige les défauts. Voix : parlez, puis ajoutez des photos si vous voulez. Ou notez un seul défaut."),
                           textAlign: TextAlign.center,
                           style: const TextStyle(color: muted),
                         ),
@@ -260,4 +259,55 @@ class _ReportScreenState extends State<ReportScreen> {
       },
     );
   }
+}
+
+/// Les trois façons d'ajouter au rapport : visite, voix, un seul défaut.
+class _Dock extends StatelessWidget {
+  const _Dock({required this.onVisit, required this.onVoice, required this.onDefect});
+
+  final VoidCallback onVisit;
+  final VoidCallback onVoice;
+  final VoidCallback onDefect;
+
+  Widget _button(IconData icon, String label, VoidCallback onTap, {bool main = false}) => Expanded(
+        flex: main ? 14 : 10,
+        child: Material(
+          color: main ? brand : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: main ? Colors.white : brand),
+                  Text(label, style: TextStyle(color: main ? Colors.white : brand, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Material(
+          elevation: 6,
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              children: [
+                _button(Icons.directions_walk, tr('Visite'), onVisit, main: true),
+                _button(Icons.mic_none, tr('Voix'), onVoice),
+                _button(Icons.add, tr('Un défaut'), onDefect),
+              ],
+            ),
+          ),
+        ),
+      );
 }

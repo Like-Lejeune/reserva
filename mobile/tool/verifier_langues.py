@@ -97,7 +97,7 @@ def main() -> int:
                 used[key] = path.name
         shown = r"(?:\bText\(|labelText:|hintText:|helperText:|tooltip:|Chip2\()\s*(?:const\s+)?$"
         for a, b, text in strings(s):
-            if re.search(shown, s[max(0, a - 40):a]) and re.search(r"[^\W\d_]{3,}", text.replace("\0", "")) and text != "Reserva":
+            if re.search(shown, s[max(0, a - 40):a]) and re.search(r"[^\W\d_]{3,}", re.sub(r"\$\w+|\0", "", text)) and text != "Reserva":
                 problems.append(f"{path.name} : texte sans tr() « {text} »")
     holes = lambda t: sorted(set(re.findall(r"\{\w+\}", t)))  # noqa: E731
     for key, where in used.items():
