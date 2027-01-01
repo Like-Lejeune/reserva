@@ -210,6 +210,7 @@
 
 .vt-defect-box { position: relative; }
 .vt-unsaid, .vt-demo .off { visibility: hidden; }
+.vt-said { display: grid; } .vt-said > span { grid-area: 1 / 1; }
 .vt-writing { font-size: 14px; color: var(--muted); }
 
 /* Ce que fait l'IA */

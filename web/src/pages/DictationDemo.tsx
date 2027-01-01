@@ -71,9 +71,11 @@ export function DictationDemo({ lang }: { lang: Lang }) {
             {d.dictation}
             {typing && <span className="vt-wave" aria-hidden="true"><i /><i /><i /><i /><i /></span>}
           </span>
-          {d.sentence.slice(0, chars)}
-          {typing && <span className="vt-caret" />}
-          <span className="vt-unsaid">{d.sentence.slice(chars)}</span>
+          {/* la phrase entière, invisible, réserve la place ; ce qui est déjà dit s'écrit par-dessus */}
+          <div className="vt-said">
+            <span className="vt-unsaid" aria-hidden="true">{d.sentence}</span>
+            <span>{d.sentence.slice(0, chars)}{typing && <span className="vt-caret" />}</span>
+          </div>
         </div>
         <span className={`vt-writing${!typing && shown < 3 ? "" : " off"}`}>{d.writing}</span>
         {d.defects.map((x, i) => (
