@@ -188,7 +188,7 @@
 .vt-wave i { width: 3px; height: 14px; border-radius: 2px; background: var(--amber); animation: vt-wave .9s ease-in-out infinite; }
 .vt-wave i:nth-child(2) { height: 10px; animation-delay: -.2s; } .vt-wave i:nth-child(3) { animation-delay: -.4s; }
 .vt-wave i:nth-child(4) { height: 8px; animation-delay: -.6s; } .vt-wave i:nth-child(5) { height: 12px; animation-delay: -.3s; }
-.vt-caret { display: inline-block; width: 2px; height: 1.05em; background: var(--amber); vertical-align: -2px; margin: 0 -4px 0 2px; animation: vt-blink 1s steps(1) infinite; }
+.vt-caret { border-left: 2px solid var(--amber); margin-right: -2px; animation: vt-blink 1s steps(1) infinite; }
 .vt-defect { position: relative; display: flex; gap: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .vt-defect > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .vt-defect strong { font-size: 16px; }
