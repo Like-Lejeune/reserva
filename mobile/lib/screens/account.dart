@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -43,11 +44,11 @@ class _AccountScreenState extends State<AccountScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Se déconnecter ?'),
-          content: Text("${store.pending} élément(s) ne sont pas encore envoyés. Ils resteront sur ce téléphone."),
+          title: Text(tr('Se déconnecter ?')),
+          content: Text(tr('{pending} élément(s) ne sont pas encore envoyés. Ils resteront sur ce téléphone.', {'pending': store.pending})),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Se déconnecter')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Se déconnecter'))),
           ],
         ),
       );
@@ -84,12 +85,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
   String _subscriptionLine(Map sub) {
     final days = sub['days_left'] as int?;
-    final label = 'Offre ${sub['plan_label']}${sub['source'] == 'essai' ? ' (essai gratuit)' : ''}';
-    if (days == null) return sub['paid'] == true ? '$label, sans date de fin.' : '$label, sans limite de durée.';
-    return days == 0 ? '$label, dernier jour.' : '$label, encore $days jour${days > 1 ? 's' : ''}.';
+    final plan = {'plan': sub['plan_label']};
+    final label = sub['source'] == 'essai' ? tr('Offre {plan} (essai gratuit)', plan) : tr('Offre {plan}', plan);
+    if (days == null) return '$label. ${sub['paid'] == true ? tr('Sans date de fin.') : tr('Sans limite de durée.')}';
+    return '$label, ${days == 0 ? tr('dernier jour') : trn(days, '{n} jour restant', '{n} jours restants')}.';
   }
 
-  String _money(num v) => '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1).replaceAll('.', ',')} F';
+  String _money(num v) => '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1).replaceAll('.', isEnglish ? '.' : ',')} F';
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +101,7 @@ class _AccountScreenState extends State<AccountScreen> {
     const title = TextStyle(fontSize: 17, fontWeight: FontWeight.w800);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon compte', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Mon compte'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -117,7 +119,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       ],
                     ),
                   ),
-                  Chip2('Offre ${u != null ? (u['plan'] as Map)['label'] : session.planLabel}', background: brand, color: Colors.white),
+                  Chip2(tr('Offre {plan}', {'plan': u != null ? (u['plan'] as Map)['label'] : session.planLabel}), background: brand, color: Colors.white),
                 ],
               ),
             ]),
@@ -125,42 +127,42 @@ class _AccountScreenState extends State<AccountScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Text(
-                  _offline ? "Vos compteurs s'afficheront au retour de la connexion." : 'Chargement de votre consommation…',
+                  _offline ? tr("Vos compteurs s'afficheront au retour de la connexion.") : tr('Chargement de votre consommation…'),
                   style: const TextStyle(color: muted),
                 ),
               )
             else ...[
               _card([
-                const Text('Ma consommation', style: title),
+                Text(tr('Ma consommation'), style: title),
                 const SizedBox(height: 12),
                 Meter(
-                  label: 'Photos stockées',
+                  label: tr('Photos stockées'),
                   used: (u['storage'] as Map)['used_bytes'] as num,
                   limit: (u['storage'] as Map)['limit_bytes'] as num?,
                   format: bytesLabel,
                 ),
                 const SizedBox(height: 14),
-                Meter(label: 'Rapports', used: (u['reports'] as Map)['used'] as num, limit: (u['reports'] as Map)['limit'] as num?),
+                Meter(label: tr('Rapports'), used: (u['reports'] as Map)['used'] as num, limit: (u['reports'] as Map)['limit'] as num?),
                 if ((((u['members'] as Map)['limit'] as num?) ?? 2) > 1) ...[
                   const SizedBox(height: 14),
-                  Meter(label: 'Membres', used: (u['members'] as Map)['used'] as num, limit: (u['members'] as Map)['limit'] as num?),
+                  Meter(label: tr('Membres'), used: (u['members'] as Map)['used'] as num, limit: (u['members'] as Map)['limit'] as num?),
                 ],
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    _stat('${u['defects']}', 'défauts notés'),
-                    _stat('${u['defects_fixed']}', 'corrigés'),
-                    _stat('${u['photos']}', 'photos'),
+                    _stat('${u['defects']}', tr('défauts notés')),
+                    _stat('${u['defects_fixed']}', tr('corrigés')),
+                    _stat('${u['photos']}', tr('photos')),
                   ],
                 ),
               ]),
               _card([
-                const Text('Assistance IA', style: title),
+                Text(tr('Assistance IA'), style: title),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Crédit restant'),
+                    Text(tr('Crédit restant')),
                     Text(
                       fcfa((((u['ai'] as Map)['balance_fcfa'] as num)).clamp(0, double.infinity)),
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
@@ -170,20 +172,19 @@ class _AccountScreenState extends State<AccountScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    _stat('${((u['ai'] as Map)['month'] as Map)['calls']}', 'aides de l\'IA ce mois'),
-                    _stat(_money(((u['ai'] as Map)['month'] as Map)['spent_fcfa'] as num), 'dépensés ce mois'),
-                    _stat(_money(((u['ai'] as Map)['total'] as Map)['spent_fcfa'] as num), 'depuis le début'),
+                    _stat('${((u['ai'] as Map)['month'] as Map)['calls']}', tr("aides de l'IA ce mois")),
+                    _stat(_money(((u['ai'] as Map)['month'] as Map)['spent_fcfa'] as num), tr('dépensés ce mois')),
+                    _stat(_money(((u['ai'] as Map)['total'] as Map)['spent_fcfa'] as num), tr('depuis le début')),
                   ],
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  "Le crédit sert quand l'IA en ligne rédige vos défauts, lit vos photos ou écrit la synthèse. "
-                  "À zéro, l'application continue avec une aide plus simple, gratuite.",
-                  style: TextStyle(color: muted, fontSize: 13),
+                Text(
+                  tr("Le crédit sert quand l'IA en ligne rédige vos défauts, lit vos photos ou écrit la synthèse. À zéro, l'application continue avec une aide plus simple, gratuite."),
+                  style: const TextStyle(color: muted, fontSize: 13),
                 ),
               ]),
               _card([
-                const Text('Mon abonnement', style: title),
+                Text(tr('Mon abonnement'), style: title),
                 const SizedBox(height: 8),
                 Text(_subscriptionLine(u['subscription'] as Map), style: const TextStyle(color: muted)),
                 const SizedBox(height: 12),
@@ -192,17 +193,26 @@ class _AccountScreenState extends State<AccountScreen> {
                     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SubscriptionScreen()));
                     await _load();
                   },
-                  child: Text((u['subscription'] as Map)['paid'] == true ? 'Renouveler ou changer d\'offre' : 'Voir les offres'),
+                  child: Text((u['subscription'] as Map)['paid'] == true ? tr("Renouveler ou changer d'offre") : tr('Voir les offres')),
                 ),
               ]),
             ],
+            _card([
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(tr('Langue'), style: title),
+                  LangSwitch(onChanged: _load), // les libellés venus du serveur se rechargent dans la langue choisie
+                ],
+              ),
+            ]),
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const WorkspaceScreen())),
               icon: const Icon(Icons.business_outlined),
-              label: const Text('Mon espace : en-tête des rapports, équipe'),
+              label: Text(tr('Mon espace : en-tête des rapports, équipe')),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(onPressed: _logout, child: const Text('Se déconnecter')),
+            OutlinedButton(onPressed: _logout, child: Text(tr('Se déconnecter'))),
           ],
         ),
       ),

@@ -1,3 +1,4 @@
+import { currentLang, tr } from "./i18n";
 import type { Session } from "./types";
 
 const KEY = "reserva.session";
@@ -34,7 +35,7 @@ interface Options {
 }
 
 export async function api<T>(path: string, opts: Options = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { "Accept-Language": currentLang() };
   const token = getSession()?.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   if (opts.json !== undefined) headers["Content-Type"] = "application/json";
@@ -46,11 +47,11 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
       body: opts.form ?? (opts.json !== undefined ? JSON.stringify(opts.json) : undefined),
     });
   } catch {
-    throw new ApiError(0, "Pas de connexion");
+    throw new ApiError(0, tr("Pas de connexion"));
   }
   if (res.status === 401 && token) setSession(null); // session expirée : retour à l'écran de connexion
   if (!res.ok) {
-    let detail = `Erreur ${res.status}`;
+    let detail = tr("Erreur {status}", { status: res.status });
     try {
       const body = await res.json();
       if (typeof body.detail === "string") detail = body.detail;

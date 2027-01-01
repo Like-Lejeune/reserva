@@ -5,16 +5,20 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'account.dart';
 
-const Map<String, String> _roles = {
+Map<String, String> get _roles => labels(const {
   'technicien': 'Technicien : relève les défauts',
   'ingenieur': 'Ingénieur : valide les corrections, envoie les rapports',
   'lecteur': 'Lecteur : consulte seulement',
   'admin': "Responsable : gère l'espace et l'abonnement",
-};
+});
+
+Map<String, String> get _roleNames =>
+    labels(const {'technicien': 'technicien', 'ingenieur': 'ingénieur', 'lecteur': 'lecteur', 'admin': 'responsable'});
 
 /// Mon espace : ce qui apparaît en tête des rapports PDF (logo, coordonnées), et l'équipe.
 class WorkspaceScreen extends StatefulWidget {
@@ -39,6 +43,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   String _error = '';
   String _saved = '';
   String _memberError = '';
+  bool _memberLimit = false; // limite de l'offre atteinte : on propose les offres
   bool _busy = false;
 
   bool get _isAdmin => (Api.session.value?.role ?? '') == 'admin';
@@ -84,7 +89,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         _error = '';
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.offline ? 'Mon espace se gère avec une connexion.' : e.message);
+      if (mounted) setState(() => _error = e.offline ? tr('Mon espace se gère avec une connexion.') : e.message);
     }
   }
 
@@ -96,7 +101,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     });
     try {
       await Api.request('PATCH', '/org', body: {for (final e in _fields.entries) e.key: e.value.text.trim()});
-      if (mounted) setState(() => _saved = 'Enregistré.');
+      if (mounted) setState(() => _saved = tr('Enregistré.'));
       await store.sync();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -113,16 +118,19 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       await Api.putFile('/org/logo', File(picked.path));
       await _load();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.offline ? 'Pas de connexion.' : e.message);
+      if (mounted) setState(() => _error = e.offline ? tr('Pas de connexion.') : e.message);
     }
   }
 
   Future<void> _addMember() async {
     if (_memberName.text.trim().isEmpty || _memberLogin.text.trim().isEmpty || _memberPassword.text.length < 6) {
-      setState(() => _memberError = 'Remplissez le nom, le téléphone ou e-mail, et un mot de passe de 6 caractères.');
+      setState(() => _memberError = tr('Remplissez le nom, le téléphone ou e-mail, et un mot de passe de 6 caractères.'));
       return;
     }
-    setState(() => _memberError = '');
+    setState(() {
+      _memberError = '';
+      _memberLimit = false;
+    });
     try {
       await Api.post('/org/members', {
         'name': _memberName.text.trim(),
@@ -136,7 +144,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       setState(() => _memberRole = 'technicien');
       await _load();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _memberError = e.message);
+      if (mounted) {
+        setState(() {
+          _memberError = e.message;
+          _memberLimit = e.status == 402;
+        });
+      }
     }
   }
 
@@ -144,11 +157,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Retirer ${m['name']} de l'espace ?"),
-        content: const Text('Cette personne ne pourra plus se connecter.'),
+        title: Text(tr("Retirer {name} de l'espace ?", {'name': m['name']})),
+        content: Text(tr('Cette personne ne pourra plus se connecter.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Retirer', style: TextStyle(color: warnRed))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Retirer'), style: const TextStyle(color: warnRed))),
         ],
       ),
     );
@@ -189,7 +202,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     const title = TextStyle(fontSize: 17, fontWeight: FontWeight.w800);
     final myId = Api.session.value?.user['id'];
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon espace', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Mon espace'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: org == null
           ? Center(
               child: Padding(
@@ -205,14 +218,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   _card([
-                    const Text('En-tête de mes rapports', style: title),
+                    Text(tr('En-tête de mes rapports'), style: title),
                     const SizedBox(height: 10),
                     if (org['plan'] == 'gratuit') ...[
-                      const Text(
-                        "Votre logo et vos coordonnées apparaissent sur le PDF à partir de l'offre Pro.",
-                        style: TextStyle(color: muted),
+                      Text(
+                        tr("Votre logo et vos coordonnées apparaissent sur le PDF à partir de l'offre Pro."),
+                        style: const TextStyle(color: muted),
                       ),
-                      TextButton(onPressed: _seePlans, child: const Text('Voir les offres')),
+                      TextButton(onPressed: _seePlans, child: Text(tr('Voir les offres'))),
                     ],
                     Row(
                       children: [
@@ -224,7 +237,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             color: const Color(0xFFE9ECF0),
                             alignment: Alignment.center,
                             child: _logo == null
-                                ? const Text('Logo', style: TextStyle(color: muted))
+                                ? Text(tr('Logo'), style: const TextStyle(color: muted))
                                 : Image.memory(_logo!, fit: BoxFit.contain),
                           ),
                         ),
@@ -233,65 +246,65 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                           Expanded(
                             child: OutlinedButton(
                               onPressed: _pickLogo,
-                              child: Text(_logo == null ? 'Ajouter un logo' : 'Changer le logo'),
+                              child: Text(_logo == null ? tr('Ajouter un logo') : tr('Changer le logo')),
                             ),
                           ),
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _field('name', 'Nom affiché'),
-                    _field('phone', 'Téléphone', type: TextInputType.phone),
-                    _field('email', 'E-mail', type: TextInputType.emailAddress),
-                    _field('address', 'Adresse', hint: 'Quartier, ville'),
-                    _field('registration_no', "Numéro d'inscription ou d'agrément (facultatif)"),
+                    _field('name', tr('Nom affiché')),
+                    _field('phone', tr('Téléphone'), type: TextInputType.phone),
+                    _field('email', tr('E-mail'), type: TextInputType.emailAddress),
+                    _field('address', tr('Adresse'), hint: tr('Quartier, ville')),
+                    _field('registration_no', tr("Numéro d'inscription ou d'agrément (facultatif)")),
                     if (_error.isNotEmpty) Text(_error, style: const TextStyle(color: warnRed)),
                     if (_saved.isNotEmpty) Text(_saved, style: const TextStyle(color: okGreen)),
                     const SizedBox(height: 6),
                     if (_isAdmin)
-                      FilledButton(onPressed: _busy ? null : _save, child: const Text('Enregistrer'))
+                      FilledButton(onPressed: _busy ? null : _save, child: Text(tr('Enregistrer')))
                     else
-                      const Text(
-                        "Seul le responsable de l'espace peut modifier ces informations.",
-                        style: TextStyle(color: muted, fontSize: 13),
+                      Text(
+                        tr("Seul le responsable de l'espace peut modifier ces informations."),
+                        style: const TextStyle(color: muted, fontSize: 13),
                       ),
                   ]),
                   _card([
-                    const Text('Mon équipe', style: title),
+                    Text(tr('Mon équipe'), style: title),
                     const SizedBox(height: 6),
                     for (final m in _members.where((m) => m['active'] != false))
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text('${m['name']}${m['id'] == myId ? ' (vous)' : ''}'),
-                        subtitle: Text('${m['login']}, ${(_roles[m['role']] ?? '${m['role']}').split(' :').first.toLowerCase()}'),
+                        title: Text(m['id'] == myId ? '${m['name']} ${tr('(vous)')}' : '${m['name']}'),
+                        subtitle: Text('${m['login']}, ${_roleNames[m['role']] ?? m['role']}'),
                         trailing: _isAdmin && m['id'] != myId
                             ? TextButton(
                                 onPressed: () => _remove(m),
-                                child: const Text('Retirer', style: TextStyle(color: warnRed)),
+                                child: Text(tr('Retirer'), style: const TextStyle(color: warnRed)),
                               )
                             : null,
                       ),
                     if (_isAdmin) ...[
                       const Divider(height: 28),
-                      const Text('Ajouter une personne', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(tr('Ajouter une personne'), style: const TextStyle(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
                       TextField(
                         controller: _memberName,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(labelText: 'Nom'),
+                        decoration: InputDecoration(labelText: tr('Nom')),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _memberLogin,
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
-                        decoration: const InputDecoration(labelText: 'Téléphone ou e-mail'),
+                        decoration: InputDecoration(labelText: tr('Téléphone ou e-mail')),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _memberPassword,
-                        decoration: const InputDecoration(
-                          labelText: 'Mot de passe provisoire',
-                          helperText: 'À lui communiquer. Il pourra le changer avec « Mot de passe oublié ».',
+                        decoration: InputDecoration(
+                          labelText: tr('Mot de passe provisoire'),
+                          helperText: tr('À lui communiquer. Il pourra le changer avec « Mot de passe oublié ».'),
                           helperMaxLines: 2,
                         ),
                       ),
@@ -299,7 +312,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       DropdownButtonFormField<String>(
                         value: _memberRole,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Rôle'),
+                        decoration: InputDecoration(labelText: tr('Rôle')),
                         items: [
                           for (final e in _roles.entries)
                             DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
@@ -309,10 +322,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       if (_memberError.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(_memberError, style: const TextStyle(color: warnRed)),
-                        if (_memberError.contains('Limite')) TextButton(onPressed: _seePlans, child: const Text('Voir les offres')),
+                        if (_memberLimit) TextButton(onPressed: _seePlans, child: Text(tr('Voir les offres'))),
                       ],
                       const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _addMember, child: const Text('Ajouter')),
+                      OutlinedButton(onPressed: _addMember, child: Text(tr('Ajouter'))),
                     ],
                   ]),
                 ],

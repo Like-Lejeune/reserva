@@ -5,6 +5,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from app.config import get_settings
+from app.i18n import lang, t
 from app.models import Company, Media, Organization, Project, Reserve
 from app.vocab import LOTS, SEVERITIES, STATUSES
 
@@ -28,7 +29,7 @@ _env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"),
 
 
 def render_report(org: Organization | None, project: Project, reserves: list[Reserve], media: list[Media],
-                  companies: list[Company], title: str = "Rapport de finition") -> bytes:
+                  companies: list[Company], title: str = "") -> bytes:
     media_dir = get_settings().media_dir.resolve()
     photos: dict[str, dict[str, list[str]]] = {}
     for m in media:
@@ -47,7 +48,8 @@ def render_report(org: Organization | None, project: Project, reserves: list[Res
         })
     counts = {k: sum(1 for r in reserves if r.status == k) for k in STATUSES}
     html = _env.get_template("rapport.html").render(
-        org=org, logo=logo.as_uri() if logo and logo.exists() else "", project=project, title=title, today=date.today().strftime("%d/%m/%Y"), total=len(reserves),
-        groups=[(LOTS.get(lot, lot), items) for lot, items in groups.items()],
-        counts=counts, STATUSES=STATUSES, SEVERITIES=SEVERITIES)
+        org=org, logo=logo.as_uri() if logo and logo.exists() else "", project=project, title=title or t("Rapport de finition"), t=t, lang=lang(), today=date.today().strftime("%d/%m/%Y"), total=len(reserves),
+        groups=[(t(LOTS.get(lot, lot)), items) for lot, items in groups.items()],
+        counts=counts, STATUSES={k: t(v) for k, v in STATUSES.items()},
+        SEVERITIES={k: t(v) for k, v in SEVERITIES.items()})
     return _html_class()(string=html, base_url=str(media_dir)).write_pdf()

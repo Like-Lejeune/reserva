@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../store.dart';
 import '../widgets.dart';
 import 'account.dart';
@@ -19,7 +20,7 @@ class ReportsScreen extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nouveau rapport'),
+        title: Text(tr('Nouveau rapport')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -27,18 +28,18 @@ class ReportsScreen extends StatelessWidget {
               controller: name,
               autofocus: true,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nom du chantier', hintText: 'Ex. Villa Odza'),
+              decoration: InputDecoration(labelText: tr('Nom du chantier'), hintText: tr('Ex. Villa Odza')),
             ),
             const SizedBox(height: 12),
-            TextField(controller: client, decoration: const InputDecoration(labelText: 'Client (facultatif)')),
+            TextField(controller: client, decoration: InputDecoration(labelText: tr('Client (facultatif)'))),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(96, 44)),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Créer'),
+            child: Text(tr('Créer')),
           ),
         ],
       ),
@@ -54,10 +55,10 @@ class ReportsScreen extends StatelessWidget {
     final first = (session?.name ?? '').split(' ').first;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mes rapports', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(tr('Mes rapports'), style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
-            tooltip: 'Mon compte',
+            tooltip: tr('Mon compte'),
             onPressed: () => _open(context, const AccountScreen()),
             icon: CircleAvatar(
               backgroundColor: brand,
@@ -82,16 +83,16 @@ class ReportsScreen extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () => _create(context),
                       icon: const Icon(Icons.add),
-                      label: const Text('Nouveau rapport'),
+                      label: Text(tr('Nouveau rapport')),
                     ),
                     const SizedBox(height: 14),
                     if (projects.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
+                      Padding(
+                        padding: const EdgeInsets.all(32),
                         child: Text(
-                          "Aucun rapport pour l'instant. Créez-en un, puis ajoutez vos photos de défauts.",
+                          tr("Aucun rapport pour l'instant. Créez-en un, puis ajoutez vos photos de défauts."),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: muted),
+                          style: const TextStyle(color: muted),
                         ),
                       ),
                     for (final s in projects)
@@ -113,8 +114,8 @@ class ReportsScreen extends StatelessWidget {
                                         const SizedBox(height: 3),
                                         Text(
                                           s.total == 0
-                                              ? 'Aucun défaut noté'
-                                              : '${s.done} sur ${s.total} corrigé${s.done > 1 ? 's' : ''}',
+                                              ? tr('Aucun défaut noté')
+                                              : trn(s.done, '{n} sur {total} corrigé', '{n} sur {total} corrigés', {'total': s.total}),
                                           style: const TextStyle(color: muted),
                                         ),
                                         if (s.total > 0) ...[

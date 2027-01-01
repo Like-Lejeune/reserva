@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "langues": "node scripts/verifier-langues.mjs",
+    "build": "npm run langues && tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

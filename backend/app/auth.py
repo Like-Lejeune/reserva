@@ -18,6 +18,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_session
+from app.i18n import t
 from app.models import ROLES, Organization, User, now
 from app.plans import refresh_plan
 
@@ -86,7 +87,7 @@ def min_role(role: str):
 
     def dep(user: User = Depends(current_user)) -> User:
         if ROLES.get(user.role, -1) < ROLES[role]:
-            raise HTTPException(403, f"Action réservée au rôle « {role} » ou supérieur")
+            raise HTTPException(403, t("Action réservée au rôle « {role} » ou supérieur", role=t(role)))
         return user
 
     return dep

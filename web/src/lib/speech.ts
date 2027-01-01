@@ -1,3 +1,5 @@
+import { locale } from "./i18n";
+
 /**
  * Dictée vocale gratuite : on utilise la reconnaissance vocale du téléphone (Chrome Android, Safari).
  * Si le navigateur ne la propose pas, le bouton micro n'apparaît pas et on tape la note.
@@ -23,7 +25,7 @@ export const canDictate = !!Ctor;
 export function dictate(onText: (text: string) => void, onStop: () => void): () => void {
   if (!Ctor) return () => {};
   const rec = new Ctor();
-  rec.lang = "fr-FR";
+  rec.lang = locale();
   rec.continuous = true;
   rec.interimResults = false;
   rec.onresult = (e) => {

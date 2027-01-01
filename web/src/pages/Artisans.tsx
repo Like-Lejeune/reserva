@@ -3,6 +3,7 @@ import { api, ApiError } from "../lib/api";
 import { go } from "../lib/nav";
 import { sync } from "../lib/store";
 import { LOTS } from "../lib/types";
+import { tr, trn } from "../lib/i18n";
 
 interface Company { id: string; name: string; lot: string; contact_name: string; phone: string }
 interface Outgoing { company_id: string; company: string; reserve_count: number; message: string; whatsapp_link: string | null }
@@ -26,7 +27,7 @@ export function Artisans({ projectId }: { projectId: string }) {
       setName(p.name);
       setCompanies(p.companies);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 0 ? "Les artisans se gèrent avec une connexion." : e instanceof Error ? e.message : "Chargement impossible");
+      setError(e instanceof ApiError && e.status === 0 ? tr("Les artisans se gèrent avec une connexion.") : e instanceof Error ? e.message : tr("Chargement impossible"));
     }
   }, [projectId]);
   useEffect(() => {
@@ -41,7 +42,7 @@ export function Artisans({ projectId }: { projectId: string }) {
       await action();
     } catch (e) {
       setUpgrade(e instanceof ApiError && e.status === 402);
-      setError(e instanceof Error ? e.message : "Action impossible");
+      setError(e instanceof Error ? e.message : tr("Action impossible"));
     } finally {
       setBusy(false);
     }
@@ -58,7 +59,7 @@ export function Artisans({ projectId }: { projectId: string }) {
   };
 
   const remove = (c: Company) => {
-    if (!window.confirm(`Retirer ${c.name} de ce chantier ? Ses défauts restent dans le rapport.`)) return;
+    if (!window.confirm(tr("Retirer {name} de ce chantier ? Ses défauts restent dans le rapport.", { name: c.name }))) return;
     void run(async () => {
       await api(`/companies/${c.id}`, { method: "DELETE" });
       setOutgoing(null);
@@ -75,61 +76,61 @@ export function Artisans({ projectId }: { projectId: string }) {
   return (
     <main>
       <header className="top">
-        <button className="back" onClick={() => go(`/r/${projectId}`)} aria-label="Retour">‹</button>
-        <div className="grow"><h1>Artisans</h1><p className="muted">{name}</p></div>
+        <button className="back" onClick={() => go(`/r/${projectId}`)} aria-label={tr("Retour")}>‹</button>
+        <div className="grow"><h1>{tr("Artisans")}</h1><p className="muted">{name}</p></div>
       </header>
 
       {companies.length === 0 && !error && (
-        <p className="empty">Ajoutez les artisans du chantier. Chacun recevra les défauts de son corps de métier.</p>
+        <p className="empty">{tr("Ajoutez les artisans du chantier. Chacun recevra les défauts de son corps de métier.")}</p>
       )}
       <ul className="list">
         {companies.map((c) => (
           <li key={c.id} className="card item">
             <div className="grow">
               <strong>{c.name}</strong>
-              <span className="muted">{LOTS[c.lot] ?? c.lot}{c.phone ? `, ${c.phone}` : ", sans numéro"}</span>
+              <span className="muted">{LOTS[c.lot] ?? c.lot}, {c.phone || tr("sans numéro")}</span>
             </div>
-            <button className="link danger" onClick={() => remove(c)} disabled={busy}>Retirer</button>
+            <button className="link danger" onClick={() => remove(c)} disabled={busy}>{tr("Retirer")}</button>
           </li>
         ))}
       </ul>
 
-      {companies.length > 0 && <button className="btn primary big" onClick={() => void prepare()} disabled={busy}>Préparer l'envoi des défauts</button>}
+      {companies.length > 0 && <button className="btn primary big" onClick={() => void prepare()} disabled={busy}>{tr("Préparer l'envoi des défauts")}</button>}
       {error && (
-        <p className="error">{error} {upgrade && <button className="inline" onClick={() => go("/compte")}>Voir les offres</button>}</p>
+        <p className="error">{error} {upgrade && <button className="inline" onClick={() => go("/compte")}>{tr("Voir les offres")}</button>}</p>
       )}
 
       {outgoing && (
         <div className="card stack">
-          <h2>Messages prêts</h2>
-          {outgoing.length === 0 && <p className="muted">Aucun défaut à corriger pour ces artisans. Vérifiez que le corps de métier de chaque défaut correspond.</p>}
+          <h2>{tr("Messages prêts")}</h2>
+          {outgoing.length === 0 && <p className="muted">{tr("Aucun défaut à corriger pour ces artisans. Vérifiez que le corps de métier de chaque défaut correspond.")}</p>}
           {outgoing.map((o) => (
             <div key={o.company_id} className="offer">
-              <div className="row between"><strong>{o.company}</strong><span>{o.reserve_count} défaut{o.reserve_count > 1 ? "s" : ""}</span></div>
-              <details><summary>Voir le message</summary><pre className="message">{o.message}</pre></details>
+              <div className="row between"><strong>{o.company}</strong><span>{trn(o.reserve_count, "{n} défaut", "{n} défauts")}</span></div>
+              <details><summary>{tr("Voir le message")}</summary><pre className="message">{o.message}</pre></details>
               {o.whatsapp_link
-                ? <a className="btn primary" href={o.whatsapp_link} target="_blank" rel="noreferrer">Envoyer par WhatsApp</a>
-                : <span className="muted small">Ajoutez son numéro pour l'envoyer par WhatsApp.</span>}
+                ? <a className="btn primary" href={o.whatsapp_link} target="_blank" rel="noreferrer">{tr("Envoyer par WhatsApp")}</a>
+                : <span className="muted small">{tr("Ajoutez son numéro pour l'envoyer par WhatsApp.")}</span>}
             </div>
           ))}
         </div>
       )}
 
       <form onSubmit={add} className="card stack">
-        <h2>Ajouter un artisan</h2>
-        <label>Nom<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder="Ex. Ets Plomberie Nkolo" /></label>
+        <h2>{tr("Ajouter un artisan")}</h2>
+        <label>{tr("Nom")}<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required placeholder={tr("Ex. Ets Plomberie Nkolo")} /></label>
         <label>
-          Corps de métier
+          {tr("Corps de métier")}
           <select value={form.lot} onChange={(e) => setForm({ ...form, lot: e.target.value })}>
             {Object.entries(LOTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
         <label>
-          Numéro WhatsApp
-          <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" placeholder="237 6XX XX XX XX" />
-          <small className="muted">Avec l'indicatif du pays (237 pour le Cameroun).</small>
+          {tr("Numéro WhatsApp")}
+          <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} inputMode="tel" placeholder={"237 6XX XX XX XX"} />
+          <small className="muted">{tr("Avec l'indicatif du pays (237 pour le Cameroun).")}</small>
         </label>
-        <button className="btn" disabled={busy}>Ajouter</button>
+        <button className="btn" disabled={busy}>{tr("Ajouter")}</button>
       </form>
     </main>
   );

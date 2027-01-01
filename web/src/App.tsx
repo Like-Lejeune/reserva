@@ -3,6 +3,7 @@ import { getSession } from "./lib/api";
 import { go } from "./lib/nav";
 import { BRAND } from "./lib/site";
 import { sync, useSyncState } from "./lib/store";
+import { planName } from "./lib/types";
 import { Account } from "./pages/Account";
 import { AddDefect } from "./pages/AddDefect";
 import { Artisans } from "./pages/Artisans";
@@ -15,6 +16,7 @@ import { Landing } from "./pages/Landing";
 import { Login } from "./pages/Login";
 import { Report } from "./pages/Report";
 import { Reports } from "./pages/Reports";
+import { LangSwitch, tr, trn, useLang } from "./lib/i18n";
 
 function useHash(): string[] {
   const [hash, setHash] = useState(window.location.hash);
@@ -36,25 +38,28 @@ function SyncBar() {
   const s = useSyncState();
   const org = getSession()?.org;
   const left = daysLeft(org?.plan_until);
+  const plan = planName(org);
   if (s.limit)
     return (
       <div className="syncbar warn">
-        {s.limit} <button className="inline" onClick={() => go("/compte")}>Voir les offres</button>
+        {s.limit} <button className="inline" onClick={() => go("/compte")}>{tr("Voir les offres")}</button>
       </div>
     );
   if (s.error) return <div className="syncbar warn">{s.error}</div>;
   if (!s.online)
     return (
       <div className="syncbar">
-        Hors connexion{s.pending ? `, ${s.pending} élément(s) seront envoyés au retour du réseau` : ", vous pouvez continuer"}
+        {s.pending ? tr("Hors connexion, {pending} élément(s) seront envoyés au retour du réseau", { pending: s.pending }) : tr("Hors connexion, vous pouvez continuer")}
       </div>
     );
-  if (s.syncing) return <div className="syncbar">Envoi en cours…</div>;
+  if (s.syncing) return <div className="syncbar">{tr("Envoi en cours…")}</div>;
   if (left !== null && left <= 7)
     return (
       <div className="syncbar soon">
-        Votre offre {org?.plan_label} se termine {left === 0 ? "aujourd'hui" : `dans ${left} jour${left > 1 ? "s" : ""}`}.{" "}
-        <button className="inline" onClick={() => go("/compte")}>Renouveler</button>
+        {left === 0
+          ? tr("Votre offre {plan} se termine aujourd'hui.", { plan })
+          : trn(left, "Votre offre {plan} se termine dans {n} jour.", "Votre offre {plan} se termine dans {n} jours.", { plan })}{" "}
+        <button className="inline" onClick={() => go("/compte")}>{tr("Renouveler")}</button>
       </div>
     );
   return null;
@@ -69,6 +74,7 @@ function SyncBar() {
 export function App() {
   const [session, setSession] = useState(getSession());
   const route = useHash();
+  const lang = useLang(); // changer de langue redessine toute l'application
 
   useEffect(() => {
     const l = () => setSession(getSession());
@@ -81,7 +87,11 @@ export function App() {
     void sync();
     const timer = setInterval(() => void sync(), 60_000);
     return () => clearInterval(timer);
-  }, [session?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session?.token, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    document.title = tr("Reserva, rapports de finition assistés par l'IA");
+  }, [lang]);
 
   if (route[0] === "cgu") return <Legal doc="cgu" />;
   if (route[0] === "confidentialite") return <Legal doc="confidentialite" />;
@@ -101,8 +111,8 @@ export function App() {
   else if (route[0] === "r" && route[1]) page = <Report projectId={route[1]} />;
   else if (route[0] === "espace") (page = <Workspace />), (section = "compte");
   else if (route[0] === "d" && route[1]) page = <DefectPage defectId={route[1]} />;
-  else if (route[0] === "compte") (page = <Account />), (section = "compte");
-  else if (route[0] === "admin" && staff) (page = <Admin />), (section = "admin");
+  else if (route[0] === "compte") (page = <Account key={lang} />), (section = "compte");
+  else if (route[0] === "admin" && staff) (page = <Admin key={lang} />), (section = "admin");
   else page = <Reports />;
 
   const item = (key: string, path: string, label: string) => (
@@ -114,13 +124,14 @@ export function App() {
       <aside className="side">
         <a href="#/" className="brand"><img src="/icon.svg" alt="" />{BRAND}</a>
         <nav>
-          {item("rapports", "/", "Mes rapports")}
-          {item("compte", "/compte", "Mon compte")}
-          {staff && item("admin", "/admin", "Administration")}
+          {item("rapports", "/", tr("Mes rapports"))}
+          {item("compte", "/compte", tr("Mon compte"))}
+          {staff && item("admin", "/admin", tr("Administration"))}
         </nav>
         <div className="side-foot">
+          <LangSwitch />
           <strong>{session.user.name}</strong>
-          <span>Offre {session.org.plan_label ?? "Gratuit"}</span>
+          <span>{tr("Offre {plan}", { plan: planName(session.org) })}</span>
         </div>
       </aside>
       <div className="content">

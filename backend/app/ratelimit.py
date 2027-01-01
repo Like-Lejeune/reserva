@@ -12,6 +12,8 @@ from collections import defaultdict, deque
 
 from fastapi import HTTPException, Request
 
+from app.i18n import t
+
 _hits: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -37,7 +39,7 @@ def hit(key: str, limit: int, window_s: int) -> None:
     q = _recent(key, window_s)
     if len(q) >= limit:
         wait = max(1, int(q[0] + window_s - time.monotonic()) // 60 + 1)
-        raise HTTPException(429, f"Trop de tentatives. Réessayez dans {wait} minute(s).")
+        raise HTTPException(429, t("Trop de tentatives. Réessayez dans {wait} minute(s).", wait=wait))
     q.append(time.monotonic())
 
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <style>
@@ -43,17 +43,17 @@
     {% if logo %}<img src="{{ logo }}">{% endif %}
     <div>
       <div class="org-name">{{ org.name }}</div>
-      {% if org.registration_no %}<div>N° d'inscription : {{ org.registration_no }}</div>{% endif %}
+      {% if org.registration_no %}<div>{{ t("N° d'inscription :") }} {{ org.registration_no }}</div>{% endif %}
       {% if org.address %}<div>{{ org.address }}</div>{% endif %}
-      <div>{% if org.phone %}Tél. {{ org.phone }}{% endif %}{% if org.phone and org.email %} · {% endif %}{{ org.email }}</div>
+      <div>{% if org.phone %}{{ t("Tél.") }} {{ org.phone }}{% endif %}{% if org.phone and org.email %} · {% endif %}{{ org.email }}</div>
     </div>
   </div>
   {% endif %}
   <h1>{{ title }}</h1>
   <div class="meta">
-    Chantier : <b>{{ project.name }}</b>{% if project.location %} — {{ project.location }}{% endif %}<br>
-    {% if project.client %}Maître d'ouvrage : <b>{{ project.client }}</b><br>{% endif %}
-    Édité le {{ today }} — {{ total }} réserve(s)
+    {{ t("Chantier :") }} <b>{{ project.name }}</b>{% if project.location %} — {{ project.location }}{% endif %}<br>
+    {% if project.client %}{{ t("Maître d'ouvrage :") }} <b>{{ project.client }}</b><br>{% endif %}
+    {{ t("Édité le {date} — {n} réserve(s)", date=today, n=total) }}
   </div>
   <div class="kpis">
     {% for key, label in STATUSES.items() %}
@@ -62,41 +62,41 @@
   </div>
 
   {% if project.summary %}
-  <h2>Synthèse</h2>
+  <h2>{{ t("Synthèse") }}</h2>
   <div class="summary">
     {% for para in project.summary.split("\n") if para.strip() %}<p>{{ para }}</p>{% endfor %}
   </div>
   {% endif %}
 
   {% for lot, items in groups %}
-  <h2>{{ lot }} — {{ items|length }} réserve(s)</h2>
+  <h2>{{ lot }} — {{ t("{n} réserve(s)", n=items|length) }}</h2>
   {% for it in items %}
   <div class="item">
     <div class="head">
-      <span><span class="num">N° {{ it.r.number }}</span>{% if it.r.location %} · {{ it.r.location }}{% endif %}{% if it.company %} · {{ it.company }}{% endif %}</span>
+      <span><span class="num">{{ t("N°") }} {{ it.r.number }}</span>{% if it.r.location %} · {{ it.r.location }}{% endif %}{% if it.company %} · {{ it.company }}{% endif %}</span>
       <span>
         <span class="tag {{ it.r.severity }}">{{ SEVERITIES[it.r.severity] }}</span>
         <span class="tag {{ it.r.status }}">{{ STATUSES[it.r.status] }}</span>
       </span>
     </div>
     <div>{{ it.r.description }}</div>
-    {% if it.r.action %}<div class="action"><b>À faire :</b> {{ it.r.action }}</div>{% endif %}
-    {% if it.r.due_date and it.r.status != "levee" %}<div class="action due"><b>À lever avant le</b> {{ it.r.due_date.strftime("%d/%m/%Y") }}</div>{% endif %}
+    {% if it.r.action %}<div class="action"><b>{{ t("À faire :") }}</b> {{ it.r.action }}</div>{% endif %}
+    {% if it.r.due_date and it.r.status != "levee" %}<div class="action due"><b>{{ t("À lever avant le") }}</b> {{ it.r.due_date.strftime("%d/%m/%Y") }}</div>{% endif %}
     {% if it.avant or it.apres %}
     <div class="photos">
-      {% for src in it.avant %}<figure><img src="{{ src }}"><figcaption>Avant</figcaption></figure>{% endfor %}
-      {% for src in it.apres %}<figure><img src="{{ src }}"><figcaption>Après</figcaption></figure>{% endfor %}
+      {% for src in it.avant %}<figure><img src="{{ src }}"><figcaption>{{ t("Avant") }}</figcaption></figure>{% endfor %}
+      {% for src in it.apres %}<figure><img src="{{ src }}"><figcaption>{{ t("Après") }}</figcaption></figure>{% endfor %}
     </div>
     {% endif %}
   </div>
   {% endfor %}
   {% endfor %}
 
-  {% if not org %}<p class="made">Rapport réalisé avec Reserva.</p>{% endif %}
+  {% if not org %}<p class="made">{{ t("Rapport réalisé avec Reserva.") }}</p>{% endif %}
   <div class="sign">
-    <div>Le maître d'œuvre / l'ingénieur</div>
-    <div>L'entreprise</div>
-    <div>Le maître d'ouvrage</div>
+    <div>{{ t("Le maître d'œuvre / l'ingénieur") }}</div>
+    <div>{{ t("L'entreprise") }}</div>
+    <div>{{ t("Le maître d'ouvrage") }}</div>
   </div>
 </body>
 </html>

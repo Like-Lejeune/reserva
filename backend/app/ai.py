@@ -27,6 +27,8 @@ import httpx
 
 from app.billing import Usage
 from app.config import Settings, get_settings
+from app.en_notes import AND_EN, FILLERS_EN, ROOMS_EN, SPLIT_EN, canon
+from app.i18n import lang, t
 from app.schemas import ReserveDraft
 from app.vocab import LOT_KEYWORDS, LOTS, ROOM_KEYWORDS, SEVERITIES, SEVERITY_KEYWORDS
 
@@ -51,8 +53,14 @@ class AIProvider(Protocol):
 
 
 def _norm(text: str) -> str:
-    stripped = unicodedata.normalize("NFD", text.lower())
+    stripped = unicodedata.normalize("NFD", text.lower().replace("’", "'"))
     return "".join(c for c in stripped if unicodedata.category(c) != "Mn")
+
+
+def _keys(text: str) -> str:
+    """Texte sur lequel cherchent les règles : la note elle-même, ou ses mots-clés si elle est en anglais."""
+    n = _norm(text)
+    return (canon(n) or n) if lang() == "en" else n
 
 
 # ---------- règles du métier ----------
@@ -118,6 +126,12 @@ def _has(n: str, words: list[str]) -> bool:
 
 
 def _location(n: str) -> str:
+    if lang() == "en":
+        for room in sorted(ROOMS_EN, key=len, reverse=True):
+            m = re.search(rf"\b(?:in|on|at|from|of|inside)\s+(?:the\s+)?({room}(?:\s+(?:no\.?\s*)?\d+)?)\b", n) \
+                or re.match(rf"({room}(?:\s+(?:no\.?\s*)?\d+)?)\b(?=\s*[,:-])", n)
+            if m:
+                return m.group(1).strip().capitalize()
     for room in sorted(ROOM_KEYWORDS, key=len, reverse=True):
         m = re.search(rf"\b{re.escape(room)}(\s+(n°\s*)?\d+)?\b", n)
         if m:
@@ -128,6 +142,8 @@ def _location(n: str) -> str:
 def _clean(fragment: str, location: str) -> str:
     """Retire les mots de remplissage et le lieu (il a son propre champ), met une majuscule."""
     text = fragment.strip(" ,:-")
+    if lang() == "en":
+        return _clean_en(text, location)
     # On travaille sur la version sans accents pour trouver les positions, mais on garde le texte d'origine.
     n = _norm(text)
     m = re.match(FILLERS, n)
@@ -152,9 +168,27 @@ def _clean(fragment: str, location: str) -> str:
     return text[:1].upper() + text[1:] if text else ""
 
 
+def _clean_en(text: str, location: str) -> str:
+    def cut(pattern: str) -> None:
+        nonlocal text
+        if m := re.match(pattern, _norm(text)):
+            text = text[m.end():].strip(" ,:-")
+
+    cut(FILLERS_EN)
+    if location:
+        loc = re.escape(_norm(location))
+        cut(rf"(?:in|on|at|inside)\s+(?:the\s+)?{loc}\b[\s,:]*")
+        cut(rf"{loc}\b\s*[,:-]\s*")
+        if m := re.search(rf"[\s,]+(?:in|on|at|inside)\s+(?:the\s+)?{loc}\s*$", _norm(text)):
+            text = text[:m.start()]
+    cut(FILLERS_EN)
+    text = re.sub(r"^(?:a|an|some|the)\s+", "", text.strip(" ,:-"), flags=re.I)
+    return text[:1].upper() + text[1:] if text else ""
+
+
 def rules_draft(fragment: str, inherited_location: str = "") -> ReserveDraft:
     """Un défaut décrit par une phrase -> proposition complète, par les règles du métier."""
-    n = _norm(fragment)
+    n = _keys(fragment)
     scores = {lot: sum(n.count(k) for k in kws) for lot, kws in LOT_KEYWORDS.items()}
     lot = max(scores, key=scores.get) if any(scores.values()) else "autre"
     severity = "mineure"
@@ -165,14 +199,14 @@ def rules_draft(fragment: str, inherited_location: str = "") -> ReserveDraft:
     action = ""
     for required, any_of, text, min_sev, rule_lot in ACTION_RULES:
         if all(w in n for w in required) and _has(n, any_of):
-            action = text
+            action = t(text)
             lot = rule_lot or lot
             if min_sev == "bloquante" or (min_sev == "majeure" and severity == "mineure"):
                 severity = min_sev
             break
     if not action and lot != "autre":
-        action = f"Reprendre l'ouvrage ({LOTS[lot].lower()}) sur la zone concernée"
-    location = _location(n) or inherited_location
+        action = t("Reprendre l'ouvrage ({lot}) sur la zone concernée", lot=t(LOTS[lot]).lower())
+    location = _location(_norm(fragment)) or inherited_location
     return ReserveDraft(location=location, lot=lot, description=_clean(fragment, location), action=action,
                         severity=severity, due_in_days=DUE_DAYS[severity], provider="rules")
 
@@ -180,23 +214,24 @@ def rules_draft(fragment: str, inherited_location: str = "") -> ReserveDraft:
 def split_note(text: str) -> list[str]:
     """Une dictée de visite -> une phrase par défaut. Une phrase sans défaut complète la précédente."""
     parts: list[str] = []
-    for piece in SPLIT.split(_join_marks(text)):
+    english = lang() == "en"
+    for piece in (SPLIT_EN if english else SPLIT).split(_join_marks(text)):
         piece = piece.strip(" ,")
         if not piece:
             continue
         # « … et un carreau cassé » : on coupe sur « et » seulement si chaque côté décrit un défaut.
-        sub = re.split(r",?\s+et\s+(?=(?:un|une|des|le|la|les|l')\s)", piece)
-        if len(sub) > 1 and all(_has(_norm(s), DEFECT_TERMS) for s in sub):
+        sub = AND_EN.split(piece) if english else re.split(r",?\s+et\s+(?=(?:un|une|des|le|la|les|l')\s)", piece)
+        if len(sub) > 1 and all(_has(_keys(s), DEFECT_TERMS) for s in sub):
             candidates = sub
         else:
             candidates = [piece]
         if len(candidates) == 1 and "," in piece:
             chunks = [x.strip() for x in piece.split(",") if x.strip()]
-            if len(chunks) > 1 and all(_has(_norm(x), DEFECT_TERMS) for x in chunks) \
+            if len(chunks) > 1 and all(_has(_keys(x), DEFECT_TERMS) for x in chunks) \
                     and len({rules_draft(x).lot for x in chunks}) == len(chunks):
                 candidates = chunks
         for c in candidates:
-            if parts and not _has(_norm(c), DEFECT_TERMS):
+            if parts and not _has(_keys(c), DEFECT_TERMS):
                 parts[-1] = f"{parts[-1]}, {c}"
             else:
                 parts.append(c)
@@ -214,6 +249,8 @@ def _restore(text: str) -> str:
 
 def rules_synthesis(facts: dict) -> str:
     """Synthèse chiffrée, sans IA : état, urgences, corps de métier, proposition."""
+    if lang() == "en":
+        return _rules_synthesis_en(facts)
     total, done, left = facts["total"], facts["done"], facts["open"]
     lines = []
     if total == 0:
@@ -241,6 +278,34 @@ def rules_synthesis(facts: dict) -> str:
         lines.append(f"Proposition : réception avec réserves, les {left} défaut{'s' if left > 1 else ''} restant"
                      f"{'s' if left > 1 else ''} à lever dans les délais indiqués.")
     lines.append("Cette proposition est à valider par l'ingénieur.")
+    return "\n\n".join(lines)
+
+
+def _rules_synthesis_en(facts: dict) -> str:
+    total, done, left = facts["total"], facts["done"], facts["open"]
+
+    def some(n: int) -> str:
+        return f"{n} defect" + ("" if n == 1 else "s")
+
+    if total == 0:
+        return "No defects were recorded during the visit."
+    lines = [f"{some(total)} recorded on the {facts['project']} site. {done} fixed ({round(100 * done / total)}%), {left} still to fix."]
+    urgent = facts["urgent_open"]
+    if urgent:
+        items = "; ".join(f"no. {u['number']} {u['description'].rstrip('.')}" + (f" ({u['location']})" if u["location"] else "")
+                          for u in urgent[:5])
+        lines.append(f"Urgent: {some(len(urgent))} affecting safety or use still open: {items}.")
+    if facts["by_lot_open"]:
+        lines.append("Trades most involved: " + ", ".join(f"{name} ({count})" for name, count in facts["by_lot_open"][:4]) + ".")
+    if facts["late"]:
+        lines.append(f"{some(facts['late'])} past the deadline set for the fix.")
+    if left == 0:
+        lines.append("Recommendation: handover without reservations, as every recorded defect has been fixed.")
+    elif urgent:
+        lines.append("Recommendation: postpone the handover until the urgent defects are fixed.")
+    else:
+        lines.append(f"Recommendation: handover with reservations, with {some(left)} left to fix by the dates given.")
+    lines.append("This recommendation must be approved by the engineer.")
     return "\n\n".join(lines)
 
 
@@ -302,6 +367,46 @@ _SYNTHESIS = (
 )
 
 
+_ANALYZE_EN = (
+    "You are a civil engineer writing a punch-list report for a building in Africa. You are given the note dictated "
+    "during the visit. It may describe one or several defects, in English or French. "
+    "Return ONLY a JSON object of the form {{\"reserves\": [ ... ]}}, one object per defect, with: "
+    '"location" (room or area; reuse the previous defect\'s if the note does not repeat it; empty string if unknown), '
+    '"lot" (the trade, one code among: {lots}), '
+    '"description" (the defect, in one short professional sentence, without the location), '
+    '"action" (the precise work expected from the contractor, in one imperative sentence), '
+    '"severity" (one code among: {sev}; bloquante = safety issue or cannot be used, majeure = works poorly '
+    "or may get worse, mineure = appearance only). "
+    "Write location, description and action in English. Keep the lot and severity codes exactly as given. "
+    "Do not invent any defect that is not in the note, and add no dimension or brand."
+)
+
+_PHOTO_EN = (
+    "You are a civil engineer recording finishing defects in a building. Describe the main defect visible in the "
+    "photo. Return ONLY a JSON object with: "
+    '"location" (empty string if the photo does not show it), "lot" (the trade, one code among: {lots}), '
+    '"description" (one short professional sentence), "action" (the work expected, in the imperative), '
+    '"severity" (one code among: {sev}; bloquante = critical, majeure = major, mineure = minor). '
+    'If no defect is visible, set "description" to "". Write the texts in English and keep the codes exactly as given. '
+    "Describe only what is actually visible."
+)
+
+_SYNTHESIS_EN = (
+    "You are a civil engineer. Write the summary of a punch-list report from the JSON data provided, in professional "
+    "English, in 4 to 6 short paragraphs separated by a blank line: overall status with figures; urgent defects (with "
+    "their number); trades most involved and priorities; deadlines; recommendation for the handover (without "
+    "reservations, with reservations, or postponed), presented as a recommendation to be approved by the engineer. "
+    "Use only the data provided, with no title, no bullet points and no markdown."
+)
+
+
+def _prompt(fr: str, en: str) -> str:
+    """Consigne dans la langue de l'utilisateur. En anglais, chaque code de corps de métier est accompagné de son sens."""
+    if lang() == "en":
+        return en.format(lots=", ".join(f"{k} ({t(v)})" for k, v in LOTS.items()), sev=", ".join(SEVERITIES))
+    return fr.format(lots=", ".join(LOTS), sev=", ".join(SEVERITIES))
+
+
 class OpenAICompatProvider:
     name = "openai"
 
@@ -339,19 +444,19 @@ class OpenAICompatProvider:
         try:
             with self._client() as c:
                 r = c.post("/audio/transcriptions",
-                           data={"model": self.s.ai_asr_model, "language": "fr", "response_format": "verbose_json"},
+                           data={"model": self.s.ai_asr_model, "language": lang(), "response_format": "verbose_json"},
                            files={"file": (filename, audio, content_type or "audio/webm")})
                 r.raise_for_status()
                 data = r.json()
         except (httpx.HTTPError, ValueError) as e:
-            raise AIUnavailable(f"Transcription indisponible : {e}") from e
+            raise AIUnavailable(t("Transcription indisponible : {error}", error=e)) from e
         seconds = float(data.get("duration") or duration_s or 0)
         usage = Usage(provider=self.name, model=self.s.ai_asr_model, audio_seconds=seconds)
         return str(data.get("text", "")).strip(), usage
 
     def analyze(self, text: str) -> tuple[list[ReserveDraft], Usage]:
         base_drafts, _ = self._fallback.analyze(text)
-        prompt = _ANALYZE.format(lots=", ".join(LOTS), sev=", ".join(SEVERITIES))
+        prompt = _prompt(_ANALYZE, _ANALYZE_EN)
         try:
             content, usage = self._chat(self.s.ai_llm_model, [{"role": "system", "content": prompt},
                                                               {"role": "user", "content": text}])
@@ -377,24 +482,24 @@ class OpenAICompatProvider:
     def describe_photo(self, image: bytes, note: str = "") -> tuple[ReserveDraft, Usage]:
         if not self.s.ai_vision_model:
             raise AIUnavailable("Aucun modèle de vision configuré (RESERVA_AI_VISION_MODEL).")
-        prompt = _PHOTO.format(lots=", ".join(LOTS), sev=", ".join(SEVERITIES))
+        prompt = _prompt(_PHOTO, _PHOTO_EN)
         url = "data:image/jpeg;base64," + base64.b64encode(image).decode()
         user: list[dict] = [{"type": "image_url", "image_url": {"url": url}}]
         if note.strip():
-            user.insert(0, {"type": "text", "text": f"Note de l'ingénieur : {note.strip()}"})
+            user.insert(0, {"type": "text", "text": f"{t('Note de l\'ingénieur :')} {note.strip()}"})
         try:
             content, usage = self._chat(self.s.ai_vision_model, [{"role": "system", "content": prompt},
                                                                  {"role": "user", "content": user}])
             item = json.loads(content)
         except (httpx.HTTPError, KeyError, IndexError, ValueError) as e:
-            raise AIUnavailable(f"Lecture de la photo indisponible : {e}") from e
+            raise AIUnavailable(t("Lecture de la photo indisponible : {error}", error=e)) from e
         base = rules_draft(str(item.get("description") or note or ""))
         return self._to_draft(item, base, self.name), usage
 
     def synthesize(self, facts: dict) -> tuple[str, Usage]:
         try:
             content, usage = self._chat(self.s.ai_llm_model, [
-                {"role": "system", "content": _SYNTHESIS},
+                {"role": "system", "content": _prompt(_SYNTHESIS, _SYNTHESIS_EN)},
                 {"role": "user", "content": json.dumps(facts, ensure_ascii=False, default=str)}],
                 json_mode=False, temperature=0.2)
         except (httpx.HTTPError, KeyError, IndexError, ValueError):

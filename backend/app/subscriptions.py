@@ -26,8 +26,9 @@ from app.auth import current_user, min_role
 from app.billing import credit
 from app.config import get_settings
 from app.db import get_session
+from app.i18n import t
 from app.models import Organization, Payment, PromoCode, Subscription, User, new_id, now
-from app.plans import PLANS, plan_of
+from app.plans import PLANS, plan_label, plan_of
 
 router = APIRouter(prefix="/api")
 
@@ -105,7 +106,7 @@ def quote(db: Session, org: Organization, plan: str, period: str, promo_code: st
 
     amount = max(MIN_AMOUNT_FCFA, base - discount - prorata)
     starts = org.plan_until if renewing else now()
-    return {"plan": plan, "plan_label": PLANS[plan]["label"], "period": period, "period_label": period_label,
+    return {"plan": plan, "plan_label": plan_label(plan), "period": period, "period_label": t(period_label),
             "base_fcfa": base, "discount_fcfa": discount, "promo_code": promo.code if promo else "",
             "prorata_fcfa": prorata, "amount_fcfa": amount, "renewal": renewing,
             "starts_at": starts, "ends_at": add_months(starts, months)}
@@ -191,7 +192,8 @@ def refresh_payment(db: Session, payment: Payment) -> Payment:
     if outcome is True and "amount" in data and int(float(data["amount"])) != payment.amount_fcfa:
         # On n'active rien sur un montant qui ne correspond pas, et on n'annule rien non plus :
         # le paiement reste en attente, à trancher depuis l'administration.
-        payment.message = f"À vérifier : montant annoncé {data['amount']} FCFA au lieu de {payment.amount_fcfa}"
+        payment.message = t("À vérifier : montant annoncé {amount} FCFA au lieu de {expected}",
+                            amount=data["amount"], expected=payment.amount_fcfa)
         db.add(payment)
         db.commit()
         return payment
@@ -226,7 +228,7 @@ def _start_payment(db: Session, user: User, payment: Payment) -> Payment:
             return payment  # réseau coupé : on ne sait pas si c'est parti, l'interrogation tranchera
         settle(db, payment, False, e.message)
         raise HTTPException(502 if e.status_code >= 500 or e.status_code == 401 else 400,
-                            f"Paiement refusé : {e.message}") from e
+                            t("Paiement refusé : {reason}", reason=t(e.message))) from e
     payment.provider_tx_id = str(data.get("transactionId") or "")
     db.add(payment)
     db.commit()
@@ -235,10 +237,10 @@ def _start_payment(db: Session, user: User, payment: Payment) -> Payment:
 
 
 def _payment_out(p: Payment) -> dict:
-    label = "Recharge de crédit IA" if p.kind == "credit" else \
-        f"Offre {PLANS.get(p.plan, {}).get('label', p.plan)}, {PERIODS.get(p.period, (0, '', p.period))[2]}"
+    label = t("Recharge de crédit IA") if p.kind == "credit" else \
+        t("Offre {plan}, {period}", plan=plan_label(p.plan), period=t(PERIODS.get(p.period, (0, "", p.period))[2]))
     return {"id": p.id, "kind": p.kind, "label": label, "plan": p.plan, "period": p.period, "amount_fcfa": p.amount_fcfa,
-            "status": p.status, "message": p.message, "created_at": p.created_at}
+            "status": p.status, "message": t(p.message), "created_at": p.created_at}
 
 
 def subscription_view(db: Session, org: Organization) -> dict:
@@ -248,7 +250,7 @@ def subscription_view(db: Session, org: Organization) -> dict:
     days_left = max(0, (until - now()).days) if until else None
     plan = plan_of(org)
     return {
-        "plan": org.plan if org.plan in PLANS else "gratuit", "plan_label": plan["label"],
+        "plan": org.plan if org.plan in PLANS else "gratuit", "plan_label": t(plan["label"]),
         "paid": plan["price_fcfa"] > 0, "source": sub.source if sub else "", "period": sub.period if sub else "",
         "until": until, "days_left": days_left,
         "expires_soon": days_left is not None and days_left <= 7,
@@ -265,7 +267,7 @@ def get_subscription(user: User = Depends(current_user), db: Session = Depends(g
     history = db.exec(select(Subscription).where(Subscription.org_id == org.id).order_by(Subscription.created_at.desc()).limit(24)).all()
     payments = db.exec(select(Payment).where(Payment.org_id == org.id).order_by(Payment.created_at.desc()).limit(24)).all()
     return {**subscription_view(db, org),
-            "history": [{"plan_label": PLANS.get(h.plan, {}).get("label", h.plan), "period": h.period, "source": h.source,
+            "history": [{"plan_label": plan_label(h.plan), "period": h.period, "source": h.source,
                          "status": h.status, "starts_at": h.starts_at, "ends_at": h.ends_at, "amount_fcfa": h.amount_fcfa}
                         for h in history],
             "payments": [_payment_out(p) for p in payments]}
@@ -307,7 +309,7 @@ def topup(body: TopupIn, user: User = Depends(min_role("admin")), db: Session = 
     """Recharge du crédit IA par Mobile Money."""
     minimum = get_settings().topup_min_fcfa
     if body.amount_fcfa < minimum:
-        raise HTTPException(422, f"Recharge minimale : {minimum} FCFA")
+        raise HTTPException(422, t("Recharge minimale : {minimum} FCFA", minimum=minimum))
     payment = Payment(id=new_id(), org_id=user.org_id, user_id=user.id, kind="credit", amount_fcfa=body.amount_fcfa,
                       phone=body.phone.strip(), operator=body.operator.strip())
     return _payment_out(_start_payment(db, user, payment))
@@ -321,13 +323,13 @@ def operators(_: User = Depends(current_user)) -> list[dict]:
     """Opérateurs Mobile Money proposés au paiement (liste fournie par TrustChange, gardée une heure)."""
     global _operators_cache
     if not trustchange.is_enabled():
-        return [{"code": "SIMULATION", "name": "Paiement simulé (aucun débit)"}] if get_settings().payment_simulation else []
+        return [{"code": "SIMULATION", "name": t("Paiement simulé (aucun débit)")}] if get_settings().payment_simulation else []
     if _operators_cache and now() - _operators_cache[0] < timedelta(hours=1):
         return _operators_cache[1]
     try:
         data = trustchange.get_operators()
     except trustchange.TrustChangeError as e:
-        raise HTTPException(502, f"Liste des opérateurs indisponible : {e.message}") from e
+        raise HTTPException(502, t("Liste des opérateurs indisponible : {reason}", reason=t(e.message))) from e
     rows = data if isinstance(data, list) else next((v for v in data.values() if isinstance(v, list)), []) if isinstance(data, dict) else []
     out = []
     for row in rows:

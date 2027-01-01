@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -50,10 +51,10 @@ class _DefectScreenState extends State<DefectScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer ce défaut du rapport ?'),
+        title: Text(tr('Supprimer ce défaut du rapport ?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer', style: TextStyle(color: warnRed))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Supprimer'), style: const TextStyle(color: warnRed))),
         ],
       ),
     );
@@ -82,13 +83,13 @@ class _DefectScreenState extends State<DefectScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(controller: description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Description')),
+                TextField(controller: description, minLines: 2, maxLines: 4, decoration: InputDecoration(labelText: tr('Description'))),
                 const SizedBox(height: 12),
-                TextField(controller: location, decoration: const InputDecoration(labelText: 'Lieu', hintText: 'Ex. Cuisine')),
+                TextField(controller: location, decoration: InputDecoration(labelText: tr('Lieu'), hintText: tr('Ex. Cuisine'))),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: lot,
-                  decoration: const InputDecoration(labelText: 'Corps de métier'),
+                  decoration: InputDecoration(labelText: tr('Corps de métier')),
                   items: [for (final e in lots.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
                   onChanged: (v) => setSheet(() => lot = v ?? lot),
                 ),
@@ -99,11 +100,11 @@ class _DefectScreenState extends State<DefectScreen> {
                   onSelectionChanged: (s) => setSheet(() => severity = s.first),
                 ),
                 const SizedBox(height: 12),
-                TextField(controller: action, minLines: 1, maxLines: 4, decoration: const InputDecoration(labelText: 'Travail à faire')),
+                TextField(controller: action, minLines: 1, maxLines: 4, decoration: InputDecoration(labelText: tr('Travail à faire'))),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.event_outlined),
-                  label: Text(due.isEmpty ? 'Fixer une date limite' : 'À corriger avant le ${longDate(due)}'),
+                  label: Text(due.isEmpty ? tr('Fixer une date limite') : tr('À corriger avant le {due}', {'due': longDate(due)})),
                   onPressed: () async {
                     final now = DateTime.now();
                     final picked = await showDatePicker(
@@ -111,13 +112,13 @@ class _DefectScreenState extends State<DefectScreen> {
                       initialDate: DateTime.tryParse(due) ?? now.add(const Duration(days: 7)),
                       firstDate: now.subtract(const Duration(days: 365)),
                       lastDate: now.add(const Duration(days: 730)),
-                      locale: const Locale('fr'),
+                      locale: Locale(appLang.value),
                     );
                     if (picked != null) setSheet(() => due = isoDay(picked));
                   },
                 ),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Enregistrer')),
+                FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Enregistrer'))),
               ],
             ),
           ),
@@ -144,7 +145,7 @@ class _DefectScreenState extends State<DefectScreen> {
               aspectRatio: 4 / 3,
               child: photo != null
                   ? SizedBox.expand(child: PhotoView(photo: photo, radius: 12))
-                  : OutlinedButton(onPressed: onAdd, child: const Text('+ Photo')),
+                  : OutlinedButton(onPressed: onAdd, child: Text(tr('+ Photo'))),
             ),
             const SizedBox(height: 4),
             Text(caption, style: const TextStyle(color: muted, fontSize: 13)),
@@ -170,7 +171,7 @@ class _DefectScreenState extends State<DefectScreen> {
       builder: (context, data) {
         final d = data.defect;
         if (d == null || d.deleted) {
-          return Scaffold(appBar: AppBar(), body: const Center(child: Text('Défaut introuvable.')));
+          return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('Défaut introuvable.'))));
         }
         final before = data.photos.where((p) => p.kind == 'photo_avant').toList();
         final after = data.photos.where((p) => p.kind == 'photo_apres').toList();
@@ -181,7 +182,7 @@ class _DefectScreenState extends State<DefectScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(d.number > 0 ? 'Défaut n° ${d.number}' : 'Défaut', style: const TextStyle(fontWeight: FontWeight.w800)),
+            title: Text(d.number > 0 ? tr('Défaut n° {number}', {'number': d.number}) : tr('Défaut'), style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
@@ -192,14 +193,14 @@ class _DefectScreenState extends State<DefectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _photo(
-                    'Avant',
+                    tr('Avant'),
                     before.isNotEmpty ? before.first : null,
                     onAdd: () async {
                       final path = await _shoot();
                       if (path != null) await store.addPhoto(d.id, 'photo_avant', path);
                     },
                   ),
-                  if (after.isNotEmpty) ...[const SizedBox(width: 10), _photo('Après', after.first)],
+                  if (after.isNotEmpty) ...[const SizedBox(width: 10), _photo(tr('Après'), after.first)],
                 ],
               ),
               const SizedBox(height: 14),
@@ -209,51 +210,51 @@ class _DefectScreenState extends State<DefectScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(d.description.isNotEmpty ? d.description : 'Sans description',
+                      Text(d.description.isNotEmpty ? d.description : tr('Sans description'),
                           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 6),
-                      _line('Corps de métier', d.needsAi ? 'Classement en attente de connexion' : (lots[d.lot] ?? d.lot)),
-                      if (d.location.isNotEmpty) _line('Lieu', d.location),
-                      _line('Gravité', severities[d.severity] ?? d.severity),
-                      if (d.action.isNotEmpty) _line('Travail à faire', d.action),
+                      _line(tr('Corps de métier'), d.needsAi ? tr('Classement en attente de connexion') : (lots[d.lot] ?? d.lot)),
+                      if (d.location.isNotEmpty) _line(tr('Lieu'), d.location),
+                      _line(tr('Gravité'), severities[d.severity] ?? d.severity),
+                      if (d.action.isNotEmpty) _line(tr('Travail à faire'), d.action),
                       if (d.dueDate.isNotEmpty && !d.done)
-                        _line(d.late ? 'En retard' : 'À corriger avant le', longDate(d.dueDate)),
+                        _line(d.late ? tr('En retard') : tr('À corriger avant le'), longDate(d.dueDate)),
                       if (d.needsPhotoAi)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text("Lecture de la photo par l'IA en attente de connexion.", style: TextStyle(color: muted)),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(tr("Lecture de la photo par l'IA en attente de connexion."), style: const TextStyle(color: muted)),
                         ),
                       const SizedBox(height: 12),
-                      OutlinedButton(onPressed: () => _edit(d), child: const Text('Modifier')),
+                      OutlinedButton(onPressed: () => _edit(d), child: Text(tr('Modifier'))),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               if (d.done)
-                OutlinedButton(onPressed: () => _setStatus(d, 'ouverte'), child: const Text("Rouvrir : ce n'est pas corrigé"))
+                OutlinedButton(onPressed: () => _setStatus(d, 'ouverte'), child: Text(tr("Rouvrir : ce n'est pas corrigé")))
               else if (waiting && role == 'technicien')
-                const Text("En attente de vérification par l'ingénieur.", style: TextStyle(color: muted))
+                Text(tr("En attente de vérification par l'ingénieur."), style: const TextStyle(color: muted))
               else if (waiting) ...[
                 FilledButton.icon(
                   onPressed: () => _setStatus(d, 'levee'),
                   icon: const Icon(Icons.check),
-                  label: const Text('Valider la correction'),
+                  label: Text(tr('Valider la correction')),
                 ),
                 const SizedBox(height: 10),
-                OutlinedButton(onPressed: () => _setStatus(d, 'refusee'), child: const Text('Refuser : à reprendre')),
+                OutlinedButton(onPressed: () => _setStatus(d, 'refusee'), child: Text(tr('Refuser : à reprendre'))),
               ] else ...[
                 FilledButton.icon(
                   onPressed: () => _markFixed(d, doneStatus),
                   icon: const Icon(Icons.check),
-                  label: const Text("C'est corrigé : prendre la photo"),
+                  label: Text(tr("C'est corrigé : prendre la photo")),
                 ),
                 const SizedBox(height: 6),
-                const Text('La photo « après » sert de preuve dans le rapport.', style: TextStyle(color: muted, fontSize: 13)),
+                Text(tr('La photo « après » sert de preuve dans le rapport.'), style: const TextStyle(color: muted, fontSize: 13)),
               ],
               TextButton(
                 onPressed: () => _delete(d),
-                child: const Text('Supprimer ce défaut', style: TextStyle(color: warnRed)),
+                child: Text(tr('Supprimer ce défaut'), style: const TextStyle(color: warnRed)),
               ),
             ],
           ),

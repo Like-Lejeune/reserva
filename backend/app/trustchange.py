@@ -22,6 +22,7 @@ from typing import Any
 import httpx
 
 from app.config import get_settings
+from app.i18n import t
 
 API_PREFIX = "/api/Integrator"
 WEBHOOK_MAX_AGE_SECONDS = 300  # au-delà, rejeu probable
@@ -101,7 +102,7 @@ def national_phone_number(phone: str | None, country_prefix: str = "237") -> str
     if digits.startswith(country_prefix) and len(digits) > len(country_prefix):
         digits = digits[len(country_prefix):]
     if len(digits) < 8:
-        raise TrustChangeError(f"Numéro de téléphone inexploitable : {phone}", status_code=400)
+        raise TrustChangeError(t("Numéro de téléphone inexploitable : {phone}", phone=phone), status_code=400)
     return digits
 
 

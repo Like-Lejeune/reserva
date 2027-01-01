@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n.dart';
+
 /// Adresse du serveur. À fournir à la compilation :
 ///   flutter run --dart-define=API_URL=https://votre-domaine.com
 /// Par défaut : le serveur local vu depuis l'émulateur Android.
@@ -38,7 +40,9 @@ class Session {
   String get login => (user['login'] ?? '') as String;
   String get role => (user['role'] ?? 'admin') as String;
   String get orgId => (org['id'] ?? '') as String;
-  String get planLabel => (org['plan_label'] ?? 'Gratuit') as String;
+  String get planLabel =>
+      labels(const {'gratuit': 'Gratuit', 'pro': 'Pro', 'equipe': 'Équipe', 'entreprise': 'Entreprise'})[org['plan'] ?? 'gratuit'] ??
+      (org['plan_label'] ?? '') as String;
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
         j['token'] as String,
@@ -79,6 +83,7 @@ class Api {
   static Map<String, String> _headers({bool json = false}) {
     final token = session.value?.token;
     return {
+      'Accept-Language': appLang.value,
       if (token != null) 'Authorization': 'Bearer $token',
       if (json) 'Content-Type': 'application/json',
     };
@@ -92,18 +97,18 @@ class Api {
     } on ApiException {
       rethrow;
     } on SocketException {
-      throw ApiException(0, 'Pas de connexion');
+      throw ApiException(0, tr('Pas de connexion'));
     } on TimeoutException {
-      throw ApiException(0, 'Pas de connexion');
+      throw ApiException(0, tr('Pas de connexion'));
     } on http.ClientException {
-      throw ApiException(0, 'Pas de connexion');
+      throw ApiException(0, tr('Pas de connexion'));
     }
   }
 
   static Future<void> _check(http.Response res) async {
     if (res.statusCode >= 200 && res.statusCode < 300) return;
     if (res.statusCode == 401 && session.value != null) await setSession(null); // session expirée
-    var detail = 'Erreur ${res.statusCode}';
+    var detail = tr('Erreur {status}', {'status': res.statusCode});
     try {
       final body = jsonDecode(utf8.decode(res.bodyBytes));
       final d = (body as Map)['detail'];

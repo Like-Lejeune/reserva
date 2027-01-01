@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { bytes, fcfa } from "../lib/types";
+import { labels, locale, tr } from "../lib/i18n";
 
 interface Day { date: string; count: number }
 interface Overview {
@@ -21,11 +22,11 @@ interface Pay {
 }
 interface Promo { code: string; percent_off: number; max_uses: number | null; used: number; expires_at: string | null; usable: boolean }
 
-const PAY_STATUS: Record<string, string> = { reussi: "Payé", echoue: "Échoué", en_attente: "En attente" };
-const SOURCES: Record<string, string> = { paiement: "payé", essai: "essai", admin: "accordé" };
+const PAY_STATUS: Record<string, string> = labels({ reussi: "Payé", echoue: "Échoué", en_attente: "En attente" });
+const SOURCES: Record<string, string> = labels({ paiement: "payé", essai: "essai", admin: "accordé" });
 
-const PLAN_LABELS: Record<string, string> = { gratuit: "Gratuit", pro: "Pro", equipe: "Équipe" };
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const PLAN_LABELS: Record<string, string> = labels({ gratuit: "Gratuit", pro: "Pro", equipe: "Équipe", entreprise: "Entreprise" });
+const day = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 
 /** Barres fines sur 30 jours, une seule série : le titre la nomme, le survol donne la valeur du jour. */
 function Bars({ title, data, unit }: { title: string; data: Day[]; unit: string }) {
@@ -37,7 +38,7 @@ function Bars({ title, data, unit }: { title: string; data: Day[]; unit: string 
     <figure className="chart">
       <figcaption>
         <strong>{title}</strong>
-        <span className="muted">{shown ? `${day(shown.date)} : ${shown.count} ${unit}` : `${total} ${unit} sur 30 jours`}</span>
+        <span className="muted">{shown ? tr("{day} : {n} {unit}", { day: day(shown.date), n: shown.count, unit }) : tr("{n} {unit} sur 30 jours", { n: total, unit })}</span>
       </figcaption>
       <div className="plot" onMouseLeave={() => setHover(null)}>
         <span className="ymax">{max}</span>
@@ -76,7 +77,7 @@ export function Admin() {
       setPromos(c);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Chargement impossible");
+      setError(e instanceof Error ? e.message : tr("Chargement impossible"));
     }
   }, [q]);
 
@@ -90,7 +91,7 @@ export function Admin() {
       await run();
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Action impossible");
+      setError(e instanceof Error ? e.message : tr("Action impossible"));
     }
   }
 
@@ -98,7 +99,7 @@ export function Admin() {
   const setPlan = (a: Account, plan: string) => {
     let months = 1;
     if (plan !== "gratuit") {
-      const answer = window.prompt(`Durée de l'offre accordée à « ${a.name} », en mois (0 = sans échéance) :`, "1");
+      const answer = window.prompt(tr("Durée de l'offre accordée à « {name} », en mois (0 = sans échéance) :", { name: a.name }), "1");
       if (answer === null) return;
       months = Math.max(0, Math.round(Number(answer) || 0));
     }
@@ -106,16 +107,18 @@ export function Admin() {
   };
   // Mot de passe oublié sans SMS ni e-mail : on génère un code à dicter après avoir vérifié l'identité.
   const resetCode = async (a: Account) => {
-    if (!window.confirm(`Générer un code de réinitialisation pour « ${a.name} » ? À ne donner qu'après avoir vérifié qu'il s'agit bien du titulaire.`)) return;
+    if (!window.confirm(tr("Générer un code de réinitialisation pour « {name} » ? À ne donner qu'après avoir vérifié qu'il s'agit bien du titulaire.", { name: a.name }))) return;
     try {
       const res = await api<{ login: string; code: string; minutes: number }>(`/admin/accounts/${a.id}/reset-code`, { method: "POST" });
-      setCodeInfo(`Code pour ${res.login} : ${res.code} (valable ${res.minutes} minutes)`);
+      setCodeInfo(tr("Code pour {login} : {code} (valable {minutes} minutes)", { login: res.login, code: res.code, minutes: res.minutes }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Action impossible");
+      setError(e instanceof Error ? e.message : tr("Action impossible"));
     }
   };
   const settlePay = (p: Pay, success: boolean) => {
-    if (!window.confirm(`${success ? "Valider" : "Annuler"} le paiement de ${fcfa(p.amount_fcfa)} de « ${p.account} » ? À faire seulement après vérification chez TrustChange.`)) return;
+    if (!window.confirm(success
+      ? tr("Valider le paiement de {amount} de « {account} » ? À faire seulement après vérification chez TrustChange.", { amount: fcfa(p.amount_fcfa), account: p.account })
+      : tr("Annuler le paiement de {amount} de « {account} » ? À faire seulement après vérification chez TrustChange.", { amount: fcfa(p.amount_fcfa), account: p.account }))) return;
     void act(() => api(`/admin/payments/${p.id}/settle`, { json: { success } }));
   };
   const addPromo = () =>
@@ -127,137 +130,137 @@ export function Admin() {
       setPromo({ code: "", percent_off: "20", max_uses: "", valid_days: "" });
     });
   const toggle = (a: Account) => {
-    if (!a.suspended && !window.confirm(`Suspendre le compte « ${a.name} » ? Il ne pourra plus se connecter.`)) return;
+    if (!a.suspended && !window.confirm(tr("Suspendre le compte « {name} » ? Il ne pourra plus se connecter.", { name: a.name }))) return;
     void act(() => api(`/admin/accounts/${a.id}`, { method: "PATCH", json: { suspended: !a.suspended } }));
   };
   const give = (a: Account) => {
-    const amount = Number(window.prompt(`Crédit IA à offrir à « ${a.name} », en FCFA :`, "1000"));
+    const amount = Number(window.prompt(tr("Crédit IA à offrir à « {name} », en FCFA :", { name: a.name }), "1000"));
     if (!amount || amount <= 0) return;
     void act(() => api(`/admin/accounts/${a.id}/credit`, { json: { amount_fcfa: Math.round(amount), note: "geste commercial" } }));
   };
 
-  if (error && !overview) return <main className="wide"><h1>Administration</h1><p className="error">{error}</p></main>;
+  if (error && !overview) return <main className="wide"><h1>{tr("Administration")}</h1><p className="error">{error}</p></main>;
   if (!overview) return null;
   const o = overview;
 
   return (
     <main className="wide">
-      <header className="top"><h1>Administration</h1></header>
+      <header className="top"><h1>{tr("Administration")}</h1></header>
       {error && <p className="error">{error}</p>}
-      {codeInfo && <p className="notice">{codeInfo} <button className="inline" onClick={() => setCodeInfo("")}>Masquer</button></p>}
+      {codeInfo && <p className="notice">{codeInfo} <button className="inline" onClick={() => setCodeInfo("")}>{tr("Masquer")}</button></p>}
 
       <div className="tiles">
-        <div className="tile"><span>Comptes</span><strong>{o.accounts}</strong><small>{o.users} utilisateurs</small></div>
-        <div className="tile"><span>Encaissé ce mois</span><strong>{fcfa(o.collected_month_fcfa)}</strong>
-          <small>{fcfa(o.collected_total_fcfa)} depuis le début</small></div>
-        <div className="tile"><span>Revenu récurrent par mois</span><strong>{fcfa(o.monthly_revenue_fcfa)}</strong>
-          <small>{o.paying_accounts} abonné(s) payant(s) ; {Object.entries(o.by_plan).map(([k, n]) => `${n} ${PLAN_LABELS[k] ?? k}`).join(", ")}</small></div>
-        <div className="tile"><span>Rapports</span><strong>{o.reports}</strong><small>{o.defects} défauts, {o.photos} photos</small></div>
-        <div className="tile"><span>Stockage utilisé</span><strong>{bytes(o.storage_bytes)}</strong><small>toutes offres confondues</small></div>
-        <div className="tile"><span>IA facturée</span><strong>{fcfa(o.ai.charged_fcfa)}</strong>
-          <small>coût {fcfa(o.ai.cost_fcfa)}, marge {fcfa(o.ai.margin_fcfa)}</small></div>
-        <div className="tile"><span>Crédit IA vendu</span><strong>{fcfa(o.ai.credit_sold_fcfa)}</strong><small>{fcfa(o.ai.credit_given_fcfa)} offerts</small></div>
+        <div className="tile"><span>{tr("Comptes")}</span><strong>{o.accounts}</strong><small>{tr("{users} utilisateurs", { users: o.users })}</small></div>
+        <div className="tile"><span>{tr("Encaissé ce mois")}</span><strong>{fcfa(o.collected_month_fcfa)}</strong>
+          <small>{tr("{amount} depuis le début", { amount: fcfa(o.collected_total_fcfa) })}</small></div>
+        <div className="tile"><span>{tr("Revenu récurrent par mois")}</span><strong>{fcfa(o.monthly_revenue_fcfa)}</strong>
+          <small>{tr("{n} abonné(s) payant(s) ; {plans}", { n: o.paying_accounts, plans: Object.entries(o.by_plan).map(([k, n]) => `${n} ${PLAN_LABELS[k] ?? k}`).join(", ") })}</small></div>
+        <div className="tile"><span>{tr("Rapports")}</span><strong>{o.reports}</strong><small>{tr("{defects} défauts, {photos} photos", { defects: o.defects, photos: o.photos })}</small></div>
+        <div className="tile"><span>{tr("Stockage utilisé")}</span><strong>{bytes(o.storage_bytes)}</strong><small>{tr("toutes offres confondues")}</small></div>
+        <div className="tile"><span>{tr("IA facturée")}</span><strong>{fcfa(o.ai.charged_fcfa)}</strong>
+          <small>{tr("coût {amount}, marge {amount2}", { amount: fcfa(o.ai.cost_fcfa), amount2: fcfa(o.ai.margin_fcfa) })}</small></div>
+        <div className="tile"><span>{tr("Crédit IA vendu")}</span><strong>{fcfa(o.ai.credit_sold_fcfa)}</strong><small>{tr("{amount} offerts", { amount: fcfa(o.ai.credit_given_fcfa) })}</small></div>
       </div>
 
       <div className="charts">
-        <Bars title="Nouveaux comptes" data={o.signups_30d} unit="compte(s)" />
-        <Bars title="Notes classées par l'IA" data={o.ai_calls_30d} unit="appel(s)" />
+        <Bars title={tr("Nouveaux comptes")} data={o.signups_30d} unit={tr("compte(s)")} />
+        <Bars title={tr("Notes classées par l'IA")} data={o.ai_calls_30d} unit={tr("appel(s)")} />
       </div>
 
       <div className="card stack">
         <div className="row between">
-          <h2>Comptes</h2>
-          <input className="search" placeholder="Chercher un nom ou un numéro" value={q} onChange={(e) => setQ(e.target.value)} />
+          <h2>{tr("Comptes")}</h2>
+          <input className="search" placeholder={tr("Chercher un nom ou un numéro")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Compte</th><th>Offre</th><th className="num">Rapports</th><th className="num">Stockage</th><th className="num">Crédit IA</th><th>Inscrit le</th><th>Actions</th></tr>
+              <tr><th>{tr("Compte")}</th><th>{tr("Offre")}</th><th className="num">{tr("Rapports")}</th><th className="num">{tr("Stockage")}</th><th className="num">{tr("Crédit IA")}</th><th>{tr("Inscrit le")}</th><th>{tr("Actions")}</th></tr>
             </thead>
             <tbody>
               {accounts.map((a) => (
                 <tr key={a.id} className={a.suspended ? "off" : ""}>
-                  <td><strong>{a.name}</strong><br /><span className="muted small">{a.login}{a.members > 1 ? `, ${a.members} membres` : ""}</span></td>
+                  <td><strong>{a.name}</strong><br /><span className="muted small">{a.login}{a.members > 1 ? `, ${tr("{n} membres", { n: a.members })}` : ""}</span></td>
                   <td>
-                    <select value={a.plan} onChange={(e) => void setPlan(a, e.target.value)} aria-label={`Offre de ${a.name}`}>
+                    <select value={a.plan} onChange={(e) => void setPlan(a, e.target.value)} aria-label={tr("Offre de {name}", { name: a.name })}>
                       {Object.entries(PLAN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                     </select>
-                    <span className="muted small"><br />{a.plan === "gratuit" ? "" : a.plan_until ? `${SOURCES[a.plan_source] ?? ""} jusqu'au ${day(a.plan_until)}` : "sans échéance"}</span>
+                    <span className="muted small"><br />{a.plan === "gratuit" ? "" : a.plan_until ? tr("{source} jusqu'au {date}", { source: SOURCES[a.plan_source] ?? "", date: day(a.plan_until) }).trim() : tr("sans échéance")}</span>
                   </td>
                   <td className="num">{a.reports}</td>
-                  <td className="num">{bytes(a.storage_bytes)}{a.storage_limit_bytes ? <span className="muted small"><br />sur {bytes(a.storage_limit_bytes)}</span> : null}</td>
-                  <td className="num">{fcfa(a.balance_fcfa)}<span className="muted small"><br />{fcfa(a.ai_spent_fcfa)} dépensés</span></td>
+                  <td className="num">{bytes(a.storage_bytes)}{a.storage_limit_bytes ? <span className="muted small"><br />{tr("sur {limit}", { limit: bytes(a.storage_limit_bytes) })}</span> : null}</td>
+                  <td className="num">{fcfa(a.balance_fcfa)}<span className="muted small"><br />{tr("{amount} dépensés", { amount: fcfa(a.ai_spent_fcfa) })}</span></td>
                   <td>{day(a.created_at)}</td>
                   <td>
                     <div className="actions">
-                      <button className="btn small-btn" onClick={() => give(a)}>Offrir du crédit</button>
-                      <button className="btn small-btn" onClick={() => void resetCode(a)}>Code mot de passe</button>
-                      <button className="btn small-btn" onClick={() => toggle(a)}>{a.suspended ? "Réactiver" : "Suspendre"}</button>
+                      <button className="btn small-btn" onClick={() => give(a)}>{tr("Offrir du crédit")}</button>
+                      <button className="btn small-btn" onClick={() => void resetCode(a)}>{tr("Code mot de passe")}</button>
+                      <button className="btn small-btn" onClick={() => toggle(a)}>{a.suspended ? tr("Réactiver") : tr("Suspendre")}</button>
                     </div>
                   </td>
                 </tr>
               ))}
-              {accounts.length === 0 && <tr><td colSpan={7} className="muted">Aucun compte ne correspond.</td></tr>}
+              {accounts.length === 0 && <tr><td colSpan={7} className="muted">{tr("Aucun compte ne correspond.")}</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
       <div className="card stack">
         <div className="row between">
-          <h2>Paiements</h2>
-          <span className="muted">{o.pending_payments} en attente</span>
+          <h2>{tr("Paiements")}</h2>
+          <span className="muted">{tr("{n} en attente", { n: o.pending_payments })}</span>
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Date</th><th>Compte</th><th>Objet</th><th className="num">Montant</th><th>État</th><th>Actions</th></tr></thead>
+            <thead><tr><th>{tr("Date")}</th><th>{tr("Compte")}</th><th>{tr("Objet")}</th><th className="num">{tr("Montant")}</th><th>{tr("État")}</th><th>{tr("Actions")}</th></tr></thead>
             <tbody>
               {pays.map((p) => (
                 <tr key={p.id}>
                   <td>{day(p.created_at)}</td>
                   <td><strong>{p.account}</strong><br /><span className="muted small">{p.phone}, {p.operator}</span></td>
-                  <td>{p.label}{p.promo_code ? <span className="muted small"><br />code {p.promo_code}</span> : null}</td>
+                  <td>{p.label}{p.promo_code ? <span className="muted small"><br />{tr("code {code}", { code: p.promo_code })}</span> : null}</td>
                   <td className="num">{fcfa(p.amount_fcfa)}</td>
                   <td><span className={`st-${p.status}`}>{PAY_STATUS[p.status] ?? p.status}</span>{p.message ? <span className="muted small"><br />{p.message}</span> : null}</td>
                   <td>
                     {p.status === "en_attente" && (
                       <div className="actions">
-                        <button className="btn small-btn" onClick={() => settlePay(p, true)}>Valider</button>
-                        <button className="btn small-btn" onClick={() => settlePay(p, false)}>Annuler</button>
+                        <button className="btn small-btn" onClick={() => settlePay(p, true)}>{tr("Valider")}</button>
+                        <button className="btn small-btn" onClick={() => settlePay(p, false)}>{tr("Annuler")}</button>
                       </div>
                     )}
                   </td>
                 </tr>
               ))}
-              {pays.length === 0 && <tr><td colSpan={6} className="muted">Aucun paiement pour l'instant.</td></tr>}
+              {pays.length === 0 && <tr><td colSpan={6} className="muted">{tr("Aucun paiement pour l'instant.")}</td></tr>}
             </tbody>
           </table>
         </div>
       </div>
 
       <div className="card stack">
-        <h2>Codes promo</h2>
+        <h2>{tr("Codes promo")}</h2>
         <div className="inline-form">
-          <label>Code<input value={promo.code} onChange={(e) => setPromo({ ...promo, code: e.target.value })} placeholder="LANCEMENT" /></label>
-          <label>Remise en %<input value={promo.percent_off} onChange={(e) => setPromo({ ...promo, percent_off: e.target.value })} inputMode="numeric" /></label>
-          <label>Utilisations max<input value={promo.max_uses} onChange={(e) => setPromo({ ...promo, max_uses: e.target.value })} inputMode="numeric" placeholder="Illimité" /></label>
-          <label>Valable (jours)<input value={promo.valid_days} onChange={(e) => setPromo({ ...promo, valid_days: e.target.value })} inputMode="numeric" placeholder="Sans fin" /></label>
-          <button className="btn primary" onClick={() => void addPromo()} disabled={promo.code.trim().length < 3}>Créer le code</button>
+          <label>{tr("Code")}<input value={promo.code} onChange={(e) => setPromo({ ...promo, code: e.target.value })} placeholder={"PROMO2027"} /></label>
+          <label>{tr("Remise en %")}<input value={promo.percent_off} onChange={(e) => setPromo({ ...promo, percent_off: e.target.value })} inputMode="numeric" /></label>
+          <label>{tr("Utilisations max")}<input value={promo.max_uses} onChange={(e) => setPromo({ ...promo, max_uses: e.target.value })} inputMode="numeric" placeholder={tr("Illimité")} /></label>
+          <label>{tr("Valable (jours)")}<input value={promo.valid_days} onChange={(e) => setPromo({ ...promo, valid_days: e.target.value })} inputMode="numeric" placeholder={tr("Sans fin")} /></label>
+          <button className="btn primary" onClick={() => void addPromo()} disabled={promo.code.trim().length < 3}>{tr("Créer le code")}</button>
         </div>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Code</th><th className="num">Remise</th><th className="num">Utilisé</th><th>Fin</th><th>État</th><th>Actions</th></tr></thead>
+            <thead><tr><th>{tr("Code")}</th><th className="num">{tr("Remise")}</th><th className="num">{tr("Utilisé")}</th><th>{tr("Fin")}</th><th>{tr("État")}</th><th>{tr("Actions")}</th></tr></thead>
             <tbody>
               {promos.map((c) => (
                 <tr key={c.code} className={c.usable ? "" : "off"}>
                   <td><strong>{c.code}</strong></td>
-                  <td className="num">{c.percent_off} %</td>
-                  <td className="num">{c.used}{c.max_uses ? ` sur ${c.max_uses}` : ""}</td>
-                  <td>{c.expires_at ? day(c.expires_at) : "Sans fin"}</td>
-                  <td>{c.usable ? "Utilisable" : "Inactif"}</td>
-                  <td>{c.usable && <button className="btn small-btn" onClick={() => void act(() => api(`/admin/promos/${c.code}`, { method: "DELETE" }))}>Désactiver</button>}</td>
+                  <td className="num">{`${c.percent_off} %`}</td>
+                  <td className="num">{c.max_uses ? tr("{used} sur {limit}", { used: c.used, limit: c.max_uses }) : c.used}</td>
+                  <td>{c.expires_at ? day(c.expires_at) : tr("Sans fin")}</td>
+                  <td>{c.usable ? tr("Utilisable") : tr("Inactif")}</td>
+                  <td>{c.usable && <button className="btn small-btn" onClick={() => void act(() => api(`/admin/promos/${c.code}`, { method: "DELETE" }))}>{tr("Désactiver")}</button>}</td>
                 </tr>
               ))}
-              {promos.length === 0 && <tr><td colSpan={6} className="muted">Aucun code promo.</td></tr>}
+              {promos.length === 0 && <tr><td colSpan={6} className="muted">{tr("Aucun code promo.")}</td></tr>}
             </tbody>
           </table>
         </div>

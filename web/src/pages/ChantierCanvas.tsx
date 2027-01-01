@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { Lang } from "../lib/vitrine-i18n";
+import type { Lang } from "../lib/i18n";
 
 /**
  * Fond animé du haut de page : un bâtiment vu en coupe, dessiné en pixels.

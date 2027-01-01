@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { TEXTS, type Lang } from "../lib/vitrine-i18n";
+import type { Lang } from "../lib/i18n";
+import { TEXTS } from "../lib/vitrine-i18n";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 

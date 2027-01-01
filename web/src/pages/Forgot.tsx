@@ -4,6 +4,7 @@ import { api, setSession } from "../lib/api";
 import { go } from "../lib/nav";
 import { contactLink } from "../lib/site";
 import type { Session } from "../lib/types";
+import { LangSwitch, tr } from "../lib/i18n";
 
 /** Mot de passe oublié : on demande un code (SMS ou e-mail), puis on choisit un nouveau mot de passe. */
 export function Forgot() {
@@ -22,7 +23,7 @@ export function Forgot() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Une erreur est survenue");
+      setError(e instanceof Error ? e.message : tr("Une erreur est survenue"));
     } finally {
       setBusy(false);
     }
@@ -47,44 +48,45 @@ export function Forgot() {
     });
   };
 
-  const help = contactLink(`Bonjour, j'ai oublié mon mot de passe Reserva. Mon identifiant : ${login}`);
+  const help = contactLink(tr("Bonjour, j'ai oublié mon mot de passe Reserva. Mon identifiant : {login}", { login }));
 
   return (
     <main className="login">
       <GlyphBackground fixed />
-      <h1>Mot de passe oublié</h1>
+      <LangSwitch />
+      <h1>{tr("Mot de passe oublié")}</h1>
       {step === "ask" ? (
         <form onSubmit={ask} className="card stack">
           <label>
-            Téléphone ou e-mail du compte
+            {tr("Téléphone ou e-mail du compte")}
             <input value={login} onChange={(e) => setLogin(e.target.value)} required autoComplete="username" inputMode="email" />
           </label>
           {error && <p className="error">{error}</p>}
-          <button className="btn primary" disabled={busy}>{busy ? "Un instant…" : "Recevoir un code"}</button>
+          <button className="btn primary" disabled={busy}>{busy ? tr("Un instant…") : tr("Recevoir un code")}</button>
         </form>
       ) : (
         <form onSubmit={reset} className="card stack">
           <p className="notice">
-            {delivery === "sms" && `Si ce numéro a un compte, un code vient d'y être envoyé par SMS. Il est valable ${minutes} minutes.`}
-            {delivery === "email" && `Si cette adresse a un compte, un code vient d'y être envoyé. Il est valable ${minutes} minutes.`}
-            {delivery === "aucun" && "L'envoi automatique du code n'est pas encore disponible. Contactez-nous : nous vous donnerons un code après vérification."}
+            {delivery === "sms" && tr("Si ce numéro a un compte, un code vient d'y être envoyé par SMS. Il est valable {minutes} minutes.", { minutes })}
+            {delivery === "email" && tr("Si cette adresse a un compte, un code vient d'y être envoyé. Il est valable {minutes} minutes.", { minutes })}
+            {delivery === "aucun" && tr("L'envoi automatique du code n'est pas encore disponible. Contactez-nous : nous vous donnerons un code après vérification.")}
           </p>
-          {delivery === "aucun" && help && <a className="btn" href={help}>Nous contacter sur WhatsApp</a>}
+          {delivery === "aucun" && help && <a className="btn" href={help}>{tr("Nous contacter sur WhatsApp")}</a>}
           <label>
-            Code à 6 chiffres
+            {tr("Code à 6 chiffres")}
             <input value={code} onChange={(e) => setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" maxLength={8} />
           </label>
           <label>
-            Nouveau mot de passe
+            {tr("Nouveau mot de passe")}
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} autoComplete="new-password" />
-            <small className="muted">6 caractères minimum</small>
+            <small className="muted">{tr("6 caractères minimum")}</small>
           </label>
           {error && <p className="error">{error}</p>}
-          <button className="btn primary" disabled={busy}>{busy ? "Un instant…" : "Changer mon mot de passe"}</button>
-          <button type="button" className="link" onClick={() => (setStep("ask"), setError(""))}>Demander un nouveau code</button>
+          <button className="btn primary" disabled={busy}>{busy ? tr("Un instant…") : tr("Changer mon mot de passe")}</button>
+          <button type="button" className="link" onClick={() => (setStep("ask"), setError(""))}>{tr("Demander un nouveau code")}</button>
         </form>
       )}
-      <button className="link quiet" onClick={() => go("/connexion")}>Retour à la connexion</button>
+      <button className="link quiet" onClick={() => go("/connexion")}>{tr("Retour à la connexion")}</button>
     </main>
   );
 }

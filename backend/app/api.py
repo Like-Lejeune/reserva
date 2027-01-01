@@ -19,6 +19,7 @@ from app.billing import charge, fcfa
 from app.config import get_settings
 from app.db import get_session
 from app.dispatch import build_message, build_sms, get_channel, wa_link
+from app.i18n import lang, t
 from app.models import (ROLES, Company, DispatchLog, Media, Organization, Project, Reserve, User, Visit,
                         as_utc, now)
 from app.plans import check_can_create_report, check_can_store, check_feature, plan_of
@@ -65,14 +66,14 @@ def _reserve_out(db: Session, r: Reserve) -> dict:
 
 def _check_vocab(lot: str) -> None:
     if lot not in vocab.LOTS:
-        raise HTTPException(422, f"Lot inconnu : {lot}")
+        raise HTTPException(422, t("Lot inconnu : {lot}", lot=lot))
 
 
 def _check_transition(old: str, new: str, user: User) -> None:
     if new == old:
         return
     if new not in vocab.TRANSITIONS[old]:
-        raise HTTPException(409, f"Transition interdite : {old} -> {new}")
+        raise HTTPException(409, t("Transition interdite : {old} -> {new}", old=t(vocab.STATUSES[old]), new=t(vocab.STATUSES[new])))
     if new in VALIDATION_STATUSES and ROLES[user.role] < ROLES["ingenieur"]:
         raise HTTPException(403, "Seul un ingénieur peut valider ou refuser une levée")
 
@@ -325,7 +326,7 @@ async def put_media(media_id: str, reserve_id: str = Form(...), kind: str = Form
         _reserve(db, found.reserve_id, user)
         return _media_out(found)  # déjà reçu : l'envoi peut être rejoué après une coupure
     if kind not in MEDIA_KINDS:
-        raise HTTPException(422, f"Type de média inconnu : {kind}")
+        raise HTTPException(422, t("Type de média inconnu : {kind}", kind=kind))
     try:
         UUID(media_id)
     except ValueError:
@@ -407,7 +408,7 @@ def sync_pull(project_id: str, since: datetime | None = None, user: User = Reade
 # ---------- IA (facturée à l'usage sur le crédit du cabinet) ----------
 
 def _billing_view(org: Organization, charged: int, notice: str = "") -> dict:
-    return {"charged_fcfa": fcfa(charged), "balance_fcfa": fcfa(org.balance_mfcfa), "notice": notice}
+    return {"charged_fcfa": fcfa(charged), "balance_fcfa": fcfa(org.balance_mfcfa), "notice": t(notice)}
 
 
 def _provider_for(org: Organization):
@@ -496,12 +497,14 @@ def _facts(db: Session, p: Project) -> dict:
     today = date.today()
     by_lot: dict[str, int] = {}
     for r in still:
-        by_lot[vocab.LOTS.get(r.lot, r.lot)] = by_lot.get(vocab.LOTS.get(r.lot, r.lot), 0) + 1
+        name = t(vocab.LOTS.get(r.lot, r.lot))
+        by_lot[name] = by_lot.get(name, 0) + 1
 
     def line(r: Reserve) -> dict:
-        return {"number": r.number, "location": r.location, "lot": vocab.LOTS.get(r.lot, r.lot),
+        return {"number": r.number, "location": r.location, "lot": t(vocab.LOTS.get(r.lot, r.lot)),
                 "description": r.description or r.transcript, "action": r.action,
-                "severity": vocab.SEVERITIES.get(r.severity, r.severity), "status": vocab.STATUSES.get(r.status, r.status),
+                "severity": t(vocab.SEVERITIES.get(r.severity, r.severity)),
+                "status": t(vocab.STATUSES.get(r.status, r.status)),
                 "due_date": r.due_date.isoformat() if r.due_date else None}
 
     return {
@@ -543,13 +546,13 @@ def _open_for(db: Session, project_id: str, company: Company) -> list[Reserve]:
 
 def _build_pdf(db: Session, p: Project, company_id: str | None, open_only: bool) -> Response:
     companies = db.exec(select(Company).where(Company.project_id == p.id)).all()
-    title = "Rapport de finition"
+    title = t("Rapport de finition")
     if company_id:
         company = db.get(Company, company_id)
         if not company or company.project_id != p.id:
             raise HTTPException(404, "Entreprise introuvable")
         reserves = _open_for(db, p.id, company)
-        title = f"Réserves à lever — {company.name}"
+        title = t("Réserves à lever — {company}", company=company.name)
     else:
         q = select(Reserve).where(Reserve.project_id == p.id, Reserve.deleted == False)  # noqa: E712
         if open_only:
@@ -589,7 +592,7 @@ def share_link(project_id: str, company_id: str | None = None, user: User = Engi
     """Lien de consultation pour le maître d'ouvrage (tout le chantier) ou une entreprise."""
     _project(db, project_id, user)
     s = get_settings()
-    return {"url": f"{s.public_base_url.rstrip('/')}/api/public/report.pdf?t={make_share_token(project_id, company_id)}",
+    return {"url": f"{s.public_base_url.rstrip('/')}/api/public/report.pdf?l={lang()}&t={make_share_token(project_id, company_id)}",
             "valid_days": s.share_link_days}
 
 
@@ -607,18 +610,19 @@ def dispatch(project_id: str, body: DispatchIn, user: User = Engineer, db: Sessi
         reserves = _open_for(db, project_id, c)
         if not reserves:
             continue
-        url = f"{base}/api/public/report.pdf?t={make_share_token(project_id, c.id)}"
+        url = f"{base}/api/public/report.pdf?l={lang()}&t={make_share_token(project_id, c.id)}"
         message = build_message(p, c, reserves, url)
         entry = {"company_id": c.id, "company": c.name, "reserve_count": len(reserves), "message": message,
                  "whatsapp_link": wa_link(c.phone, message) if c.phone else None, "sent": False, "detail": ""}
         if body.send:
             if not c.phone:
-                entry["detail"] = "Pas de numéro de téléphone"
+                entry["detail"] = t("Pas de numéro de téléphone")
             else:
                 text = build_sms(p, reserves, url) if channel.name == "sms" else message
                 entry["sent"], entry["detail"] = channel.send(c.phone, text)
             db.add(DispatchLog(project_id=project_id, company_id=c.id, channel=channel.name, ok=entry["sent"],
                                detail=entry["detail"], reserve_count=len(reserves)))
+        entry["detail"] = t(entry["detail"])
         out.append(entry)
     db.commit()
     return out

@@ -4,6 +4,7 @@ import { back } from "../lib/nav";
 import { PhotoView } from "../lib/PhotoView";
 import { addPhoto, getDefect, listPhotos, saveDefect, useLive } from "../lib/store";
 import { isDone, isLate, LOTS, SEVERITIES, shortDate, STATUS_LABELS, type Defect, type Severity } from "../lib/types";
+import { tr } from "../lib/i18n";
 
 /** Détail d'un défaut : le corriger (avec photo « après »), ou ajuster ce que l'IA a rempli. */
 export function DefectPage({ defectId }: { defectId: string }) {
@@ -22,8 +23,8 @@ export function DefectPage({ defectId }: { defectId: string }) {
   if (!defect || !form || defect.deleted)
     return (
       <main>
-        <p className="empty">Défaut introuvable.</p>
-        <button className="btn" onClick={() => back("/")}>Retour</button>
+        <p className="empty">{tr("Défaut introuvable.")}</p>
+        <button className="btn" onClick={() => back("/")}>{tr("Retour")}</button>
       </main>
     );
 
@@ -47,7 +48,7 @@ export function DefectPage({ defectId }: { defectId: string }) {
   }
 
   async function remove() {
-    if (!window.confirm("Supprimer ce défaut du rapport ?")) return;
+    if (!window.confirm(tr("Supprimer ce défaut du rapport ?"))) return;
     await saveDefect({ ...defect!, deleted: true });
     back(home);
   }
@@ -57,22 +58,22 @@ export function DefectPage({ defectId }: { defectId: string }) {
   return (
     <main>
       <header className="top">
-        <button className="back" onClick={() => back(home)} aria-label="Retour">‹</button>
+        <button className="back" onClick={() => back(home)} aria-label={tr("Retour")}>‹</button>
         <div className="grow">
-          <h1>{defect.number ? `Défaut n° ${defect.number}` : "Défaut"}</h1>
+          <h1>{defect.number ? tr("Défaut n° {number}", { number: defect.number }) : tr("Défaut")}</h1>
           <span className={`chip s-${defect.status}`}>{STATUS_LABELS[defect.status]}</span>
         </div>
       </header>
 
       <div className="photos">
         <figure>
-          {avant[0] ? <PhotoView photo={avant[0]} /> : <button className="ph add" onClick={() => before.current?.click()}>+ Photo</button>}
-          <figcaption>Avant</figcaption>
+          {avant[0] ? <PhotoView photo={avant[0]} /> : <button className="ph add" onClick={() => before.current?.click()}>{tr("+ Photo")}</button>}
+          <figcaption>{tr("Avant")}</figcaption>
         </figure>
         {apres[0] && (
           <figure>
             <PhotoView photo={apres[0]} />
-            <figcaption>Après</figcaption>
+            <figcaption>{tr("Après")}</figcaption>
           </figure>
         )}
       </div>
@@ -83,21 +84,21 @@ export function DefectPage({ defectId }: { defectId: string }) {
       {editing ? (
         <div className="card stack">
           <label>
-            Description
+            {tr("Description")}
             <textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} />
           </label>
           <label>
-            Lieu
-            <input value={form.location} onChange={(e) => set("location", e.target.value)} placeholder="Ex. Cuisine" />
+            {tr("Lieu")}
+            <input value={form.location} onChange={(e) => set("location", e.target.value)} placeholder={tr("Ex. Cuisine")} />
           </label>
           <label>
-            Corps de métier
+            {tr("Corps de métier")}
             <select value={form.lot} onChange={(e) => set("lot", e.target.value)}>
               {Object.entries(LOTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           <div>
-            Gravité
+            {tr("Gravité")}
             <div className="seg">
               {(Object.keys(SEVERITIES) as Severity[]).map((s) => (
                 <button key={s} className={form.severity === s ? "on" : ""} onClick={() => set("severity", s)}>{SEVERITIES[s]}</button>
@@ -105,52 +106,52 @@ export function DefectPage({ defectId }: { defectId: string }) {
             </div>
           </div>
           <label>
-            Travail à faire
+            {tr("Travail à faire")}
             <textarea rows={2} value={form.action} onChange={(e) => set("action", e.target.value)} />
           </label>
           <label>
-            À corriger avant le
+            {tr("À corriger avant le")}
             <input type="date" value={(form.due_date ?? "").slice(0, 10)} onChange={(e) => set("due_date", e.target.value || null)} />
           </label>
           <div className="row">
-            <button className="btn" onClick={() => setEditing(false)}>Annuler</button>
-            <button className="btn primary" onClick={saveEdit}>Enregistrer</button>
+            <button className="btn" onClick={() => setEditing(false)}>{tr("Annuler")}</button>
+            <button className="btn primary" onClick={saveEdit}>{tr("Enregistrer")}</button>
           </div>
         </div>
       ) : (
         <div className="card stack">
-          <p className="desc">{defect.description || (defect.needs_photo_ai ? "Description en attente : l'IA lira la photo une fois envoyée" : "Sans description")}</p>
+          <p className="desc">{defect.description || (defect.needs_photo_ai ? tr("Description en attente : l'IA lira la photo une fois envoyée") : tr("Sans description"))}</p>
           <dl>
-            <dt>Corps de métier</dt><dd>{defect.needs_ai ? "Classement en attente de connexion" : LOTS[defect.lot] ?? defect.lot}</dd>
-            {defect.location && (<><dt>Lieu</dt><dd>{defect.location}</dd></>)}
-            <dt>Gravité</dt><dd>{SEVERITIES[defect.severity]}</dd>
-            {defect.action && (<><dt>Travail à faire</dt><dd>{defect.action}</dd></>)}
+            <dt>{tr("Corps de métier")}</dt><dd>{defect.needs_ai ? tr("Classement en attente de connexion") : LOTS[defect.lot] ?? defect.lot}</dd>
+            {defect.location && (<><dt>{tr("Lieu")}</dt><dd>{defect.location}</dd></>)}
+            <dt>{tr("Gravité")}</dt><dd>{SEVERITIES[defect.severity]}</dd>
+            {defect.action && (<><dt>{tr("Travail à faire")}</dt><dd>{defect.action}</dd></>)}
             {defect.due_date && !isDone(defect.status) && (
-              <><dt>À corriger avant le</dt><dd className={isLate(defect) ? "error" : ""}>{shortDate(defect.due_date)}{isLate(defect) ? ", en retard" : ""}</dd></>
+              <><dt>{tr("À corriger avant le")}</dt><dd className={isLate(defect) ? "error" : ""}>{isLate(defect) ? tr("{date}, en retard", { date: shortDate(defect.due_date)! }) : shortDate(defect.due_date)}</dd></>
             )}
           </dl>
-          <button className="btn" onClick={() => setEditing(true)}>Modifier</button>
+          <button className="btn" onClick={() => setEditing(true)}>{tr("Modifier")}</button>
         </div>
       )}
 
       {!editing && (
         <div className="stack">
           {isDone(defect.status) ? (
-            <button className="btn" onClick={() => saveDefect({ ...defect, status: "ouverte" })}>Rouvrir : ce n'est pas corrigé</button>
+            <button className="btn" onClick={() => saveDefect({ ...defect, status: "ouverte" })}>{tr("Rouvrir : ce n'est pas corrigé")}</button>
           ) : waiting && role === "technicien" ? (
-            <p className="muted">En attente de vérification par l'ingénieur.</p>
+            <p className="muted">{tr("En attente de vérification par l'ingénieur.")}</p>
           ) : waiting ? (
             <>
-              <button className="btn primary big" onClick={() => saveDefect({ ...defect, status: "levee" })}>✓ Valider la correction</button>
-              <button className="btn" onClick={() => saveDefect({ ...defect, status: "refusee" })}>Refuser : à reprendre</button>
+              <button className="btn primary big" onClick={() => saveDefect({ ...defect, status: "levee" })}>{tr("✓ Valider la correction")}</button>
+              <button className="btn" onClick={() => saveDefect({ ...defect, status: "refusee" })}>{tr("Refuser : à reprendre")}</button>
             </>
           ) : (
             <>
-              <button className="btn primary big" onClick={() => after.current?.click()}>✓ C'est corrigé : prendre la photo</button>
-              <p className="muted small">La photo « après » sert de preuve dans le rapport.</p>
+              <button className="btn primary big" onClick={() => after.current?.click()}>{tr("✓ C'est corrigé : prendre la photo")}</button>
+              <p className="muted small">{tr("La photo « après » sert de preuve dans le rapport.")}</p>
             </>
           )}
-          <button className="link danger" onClick={remove}>Supprimer ce défaut</button>
+          <button className="link danger" onClick={remove}>{tr("Supprimer ce défaut")}</button>
         </div>
       )}
     </main>

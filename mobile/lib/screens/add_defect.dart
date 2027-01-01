@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../i18n.dart';
 import '../store.dart';
 import '../widgets.dart';
 
@@ -45,7 +46,7 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
     if (shot != null && mounted) setState(() => _photoPath = shot.path);
   }
 
-  /// Dictée gratuite : la reconnaissance vocale du téléphone, en français.
+  /// Dictée gratuite : la reconnaissance vocale du téléphone, dans la langue de l'application.
   Future<void> _toggleMic() async {
     if (_listening) {
       await _speech.stop();
@@ -63,13 +64,13 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
     if (!available) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("La dictée n'est pas disponible sur ce téléphone. Tapez la note.")));
+            .showSnackBar(SnackBar(content: Text(tr("La dictée n'est pas disponible sur ce téléphone. Tapez la note."))));
       }
       return;
     }
     setState(() => _listening = true);
     await _speech.listen(
-      localeId: 'fr_FR',
+      localeId: isEnglish ? 'en_US' : 'fr_FR',
       onResult: (result) {
         if (!result.finalResult) return;
         final words = result.recognizedWords.trim();
@@ -108,7 +109,7 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
   Widget build(BuildContext context) {
     final empty = _photoPath == null && _note.text.trim().isEmpty;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nouveau défaut', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Nouveau défaut'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -124,12 +125,12 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
               child: InkWell(
                 onTap: _takePhoto,
                 child: _photoPath == null
-                    ? const Column(
+                    ? Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.photo_camera_outlined, size: 44, color: brand),
-                          SizedBox(height: 8),
-                          Text('Prendre la photo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: brand)),
+                          const Icon(Icons.photo_camera_outlined, size: 44, color: brand),
+                          const SizedBox(height: 8),
+                          Text(tr('Prendre la photo'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: brand)),
                         ],
                       )
                     : Image.file(File(_photoPath!), fit: BoxFit.cover),
@@ -137,35 +138,33 @@ class _AddDefectScreenState extends State<AddDefectScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text("Qu'est-ce qui ne va pas ?", style: TextStyle(fontWeight: FontWeight.w600)),
+          Text(tr("Qu'est-ce qui ne va pas ?"), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           TextField(
             controller: _note,
             minLines: 3,
             maxLines: 5,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: "Ex. Fuite sous l'évier de la cuisine"),
+            decoration: InputDecoration(hintText: tr("Ex. Fuite sous l'évier de la cuisine")),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _toggleMic,
             style: _listening ? OutlinedButton.styleFrom(backgroundColor: warnRed, foregroundColor: Colors.white) : null,
             icon: Icon(_listening ? Icons.stop : Icons.mic_none),
-            label: Text(_listening ? 'Arrêter la dictée' : 'Dicter'),
+            label: Text(_listening ? tr('Arrêter la dictée') : tr('Dicter')),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Dites tout d\'un trait, même plusieurs défauts : « fuite sous l\'évier, carreau cassé près de la porte ». '
-            'Chaque défaut est rédigé avec son corps de métier, sa gravité, le travail à faire et une date limite. '
-            'Une photo seule est aussi lue par l\'IA. Tout reste modifiable.',
-            style: TextStyle(color: muted, fontSize: 13),
+          Text(
+            tr("Dites tout d'un trait, même plusieurs défauts : « fuite sous l'évier, carreau cassé près de la porte ». Chaque défaut est rédigé avec son corps de métier, sa gravité, le travail à faire et une date limite. Une photo seule est aussi lue par l'IA. Tout reste modifiable."),
+            style: const TextStyle(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
-          FilledButton(onPressed: empty || _saving ? null : () => _save(another: false), child: const Text('Enregistrer')),
+          FilledButton(onPressed: empty || _saving ? null : () => _save(another: false), child: Text(tr('Enregistrer'))),
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: empty || _saving ? null : () => _save(another: true),
-            child: const Text('Enregistrer et ajouter un autre'),
+            child: Text(tr('Enregistrer et ajouter un autre')),
           ),
         ],
       ),

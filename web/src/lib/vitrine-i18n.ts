@@ -4,28 +4,7 @@
  * Les prix viennent du serveur (backend/app/plans.py) ; seuls les libellés des offres sont traduits ici.
  * Tous les exemples (défauts, chiffres de la visite) sont signalés comme tels sur la page.
  */
-export type Lang = "fr" | "en";
-
-const KEY = "reserva.lang";
-
-export function initialLang(): Lang {
-  try {
-    const saved = localStorage.getItem(KEY);
-    if (saved === "fr" || saved === "en") return saved;
-  } catch {
-    /* stockage indisponible : on suit le navigateur */
-  }
-  return (navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en";
-}
-
-export function rememberLang(lang: Lang) {
-  try {
-    localStorage.setItem(KEY, lang);
-  } catch {
-    /* sans importance */
-  }
-  document.documentElement.lang = lang;
-}
+import type { Lang } from "./i18n";
 
 export interface DemoDefect {
   title: string;

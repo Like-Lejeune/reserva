@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../store.dart';
 import '../widgets.dart';
 
@@ -46,7 +47,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
     try {
       await action();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.offline ? 'Pas de connexion. Réessayez avec du réseau.' : e.message);
+      if (mounted) setState(() => _error = e.offline ? tr('Pas de connexion. Réessayez avec du réseau.') : e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -54,7 +55,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
 
   Future<void> _ask() async {
     if (_login.text.trim().isEmpty) {
-      setState(() => _error = 'Entrez le téléphone ou l\'e-mail du compte.');
+      setState(() => _error = tr("Entrez le téléphone ou l'e-mail du compte."));
       return;
     }
     await _run(() async {
@@ -69,7 +70,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
 
   Future<void> _reset() async {
     if (_code.text.trim().isEmpty || _password.text.length < 6) {
-      setState(() => _error = 'Entrez le code et un mot de passe de 6 caractères minimum.');
+      setState(() => _error = tr('Entrez le code et un mot de passe de 6 caractères minimum.'));
       return;
     }
     await _run(() async {
@@ -85,22 +86,21 @@ class _ForgotScreenState extends State<ForgotScreen> {
 
   Future<void> _contact() async {
     final text = Uri.encodeComponent(
-      "Bonjour, j'ai oublié mon mot de passe Reserva. Mon identifiant : ${_login.text.trim()}",
+      tr("Bonjour, j'ai oublié mon mot de passe Reserva. Mon identifiant : {text}", {'text': _login.text.trim()}),
     );
     await launchUrl(Uri.parse('https://wa.me/$_supportWhatsapp?text=$text'), mode: LaunchMode.externalApplication);
   }
 
   String get _notice => switch (_delivery) {
-        'sms' => "Si ce numéro a un compte, un code vient d'y être envoyé par SMS. Il est valable $_minutes minutes.",
-        'email' => "Si cette adresse a un compte, un code vient d'y être envoyé. Il est valable $_minutes minutes.",
-        _ => "L'envoi automatique du code n'est pas encore disponible. Contactez-nous : "
-            'nous vous donnerons un code après vérification.',
+        'sms' => tr("Si ce numéro a un compte, un code vient d'y être envoyé par SMS. Il est valable {minutes} minutes.", {'minutes': _minutes}),
+        'email' => tr("Si cette adresse a un compte, un code vient d'y être envoyé. Il est valable {minutes} minutes.", {'minutes': _minutes}),
+        _ => tr("L'envoi automatique du code n'est pas encore disponible. Contactez-nous : nous vous donnerons un code après vérification."),
       };
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mot de passe oublié', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Mot de passe oublié'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -109,12 +109,12 @@ class _ForgotScreenState extends State<ForgotScreen> {
               controller: _login,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              decoration: const InputDecoration(labelText: 'Téléphone ou e-mail du compte'),
+              decoration: InputDecoration(labelText: tr('Téléphone ou e-mail du compte')),
               onSubmitted: (_) => _ask(),
             ),
             if (_error.isNotEmpty) ...[const SizedBox(height: 12), Text(_error, style: const TextStyle(color: warnRed))],
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _ask, child: Text(_busy ? 'Un instant…' : 'Recevoir un code')),
+            FilledButton(onPressed: _busy ? null : _ask, child: Text(_busy ? tr('Un instant…') : tr('Recevoir un code'))),
           ] else ...[
             Container(
               padding: const EdgeInsets.all(12),
@@ -126,7 +126,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
               OutlinedButton.icon(
                 onPressed: _contact,
                 icon: const Icon(Icons.chat_outlined),
-                label: const Text('Nous contacter sur WhatsApp'),
+                label: Text(tr('Nous contacter sur WhatsApp')),
               ),
             ],
             const SizedBox(height: 16),
@@ -134,24 +134,24 @@ class _ForgotScreenState extends State<ForgotScreen> {
               controller: _code,
               keyboardType: TextInputType.number,
               maxLength: 8,
-              decoration: const InputDecoration(labelText: 'Code à 6 chiffres', counterText: ''),
+              decoration: InputDecoration(labelText: tr('Code à 6 chiffres'), counterText: ''),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _password,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Nouveau mot de passe', helperText: '6 caractères minimum'),
+              decoration: InputDecoration(labelText: tr('Nouveau mot de passe'), helperText: tr('6 caractères minimum')),
               onSubmitted: (_) => _reset(),
             ),
             if (_error.isNotEmpty) ...[const SizedBox(height: 12), Text(_error, style: const TextStyle(color: warnRed))],
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _reset, child: Text(_busy ? 'Un instant…' : 'Changer mon mot de passe')),
+            FilledButton(onPressed: _busy ? null : _reset, child: Text(_busy ? tr('Un instant…') : tr('Changer mon mot de passe'))),
             TextButton(
               onPressed: () => setState(() {
                 _codeStep = false;
                 _error = '';
               }),
-              child: const Text('Demander un nouveau code'),
+              child: Text(tr('Demander un nouveau code')),
             ),
           ],
         ],

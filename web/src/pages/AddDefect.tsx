@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { back } from "../lib/nav";
 import { canDictate, dictate } from "../lib/speech";
 import { addPhoto, newDefect, saveDefect } from "../lib/store";
+import { tr } from "../lib/i18n";
 
 /**
  * Ajouter un défaut : une photo, une phrase (dictée ou tapée), Enregistrer.
@@ -57,37 +58,36 @@ export function AddDefect({ projectId }: { projectId: string }) {
   return (
     <main>
       <header className="top">
-        <button className="back" onClick={() => back(`/r/${projectId}`)} aria-label="Retour">‹</button>
-        <h1>Nouveau défaut</h1>
+        <button className="back" onClick={() => back(`/r/${projectId}`)} aria-label={tr("Retour")}>‹</button>
+        <h1>{tr("Nouveau défaut")}</h1>
       </header>
 
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} />
       <button className={`photo-zone ${preview ? "has" : ""}`} onClick={() => camera.current?.click()}>
-        {preview ? <img src={preview} alt="" /> : <span>📷<br />Prendre la photo</span>}
+        {preview ? <img src={preview} alt="" /> : <span>📷<br />{tr("Prendre la photo")}</span>}
       </button>
 
       <label>
-        Qu'est-ce qui ne va pas ?
+        {tr("Qu'est-ce qui ne va pas ?")}
         <textarea
           rows={3}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ex. Fuite sous l'évier de la cuisine"
+          placeholder={tr("Ex. Fuite sous l'évier de la cuisine")}
         />
       </label>
       {canDictate && (
         <button className={`btn ${listening ? "rec" : ""}`} onClick={toggleMic}>
-          {listening ? "■ Arrêter la dictée" : "🎤 Dicter"}
+          {listening ? tr("■ Arrêter la dictée") : tr("🎤 Dicter")}
         </button>
       )}
       <p className="muted small">
-        Dites tout d'un trait, même plusieurs défauts : « dans la cuisine, fuite sous l'évier, et un carreau cassé près
-        de la porte ». Chaque défaut est séparé, classé, et reçoit le travail à faire et un délai. Vous pourrez tout corriger.
+        {tr("Dites tout d'un trait, même plusieurs défauts : « dans la cuisine, fuite sous l'évier, et un carreau cassé près de la porte ». Chaque défaut est séparé, classé, et reçoit le travail à faire et un délai. Vous pourrez tout corriger.")}
       </p>
 
       <div className="stack">
-        <button className="btn primary big" onClick={() => save(false)} disabled={empty || saving}>Enregistrer</button>
-        <button className="btn" onClick={() => save(true)} disabled={empty || saving}>Enregistrer et ajouter un autre</button>
+        <button className="btn primary big" onClick={() => save(false)} disabled={empty || saving}>{tr("Enregistrer")}</button>
+        <button className="btn" onClick={() => save(true)} disabled={empty || saving}>{tr("Enregistrer et ajouter un autre")}</button>
       </div>
     </main>
   );

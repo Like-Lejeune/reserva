@@ -16,6 +16,7 @@ from app.auth import current_user
 from app.billing import credit, fcfa
 from app.config import get_settings
 from app.db import get_session
+from app.i18n import t
 from app.models import Media, Organization, Payment, Project, PromoCode, Reserve, UsageLog, User, WalletTx, now
 from app.plans import PLANS, plan_of, refresh_plan, storage_used
 from app.subscriptions import _payment_out, activate, active_subscription, settle
@@ -117,7 +118,7 @@ def _account_out(db: Session, org: Organization) -> dict:
     sub = active_subscription(db, org)
     return {
         "id": org.id, "name": org.name, "owner": owner.name if owner else "", "login": owner.login if owner else "",
-        "plan": org.plan if org.plan in PLANS else "gratuit", "plan_label": plan["label"], "suspended": org.suspended,
+        "plan": org.plan if org.plan in PLANS else "gratuit", "plan_label": t(plan["label"]), "suspended": org.suspended,
         "plan_until": org.plan_until, "plan_source": sub.source if sub else "",
         "balance_fcfa": fcfa(org.balance_mfcfa), "created_at": org.created_at,
         "members": _count(db, User, User.org_id == org.id, User.active == True),  # noqa: E712
@@ -145,7 +146,7 @@ def patch_account(org_id: str, body: AccountPatch, _: User = Depends(staff), db:
         raise HTTPException(404, "Compte introuvable")
     if body.plan is not None:
         if body.plan not in PLANS:
-            raise HTTPException(422, f"Offre inconnue : {body.plan}")
+            raise HTTPException(422, t("Offre inconnue : {plan}", plan=body.plan))
         if PLANS[body.plan]["price_fcfa"] == 0:
             org.plan_until = now()  # retour immédiat en Gratuit
             db.add(org)
@@ -209,7 +210,7 @@ def settle_payment(payment_id: str, body: SettleIn, user: User = Depends(staff),
         raise HTTPException(404, "Paiement introuvable")
     if payment.status != "en_attente":
         raise HTTPException(409, "Ce paiement est déjà réglé")
-    return _payment_out(settle(db, payment, body.success, f"Tranché à la main par {user.login}"))
+    return _payment_out(settle(db, payment, body.success, t("Tranché à la main par {who}", who=user.login)))
 
 
 # ---------- codes promo ----------

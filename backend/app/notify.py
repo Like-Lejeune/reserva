@@ -9,6 +9,7 @@ from email.message import EmailMessage
 
 from app.config import Settings, get_settings
 from app.dispatch import SmsHttpChannel
+from app.i18n import t
 
 
 def delivery_for(login: str, s: Settings | None = None) -> str:
@@ -27,14 +28,15 @@ def international(phone_digits: str, s: Settings) -> str:
 def send_code(login: str, code: str) -> bool:
     """Envoie le code. Renvoie False si aucun canal n'est configuré ou si l'envoi échoue."""
     s = get_settings()
-    text = f"Reserva : votre code est {code}. Il est valable {s.reset_code_minutes} minutes. Ne le communiquez à personne."
+    text = t("Reserva : votre code est {code}. Il est valable {minutes} minutes. Ne le communiquez à personne.",
+             code=code, minutes=s.reset_code_minutes)
     channel = delivery_for(login, s)
     if channel == "sms":
         ok, _ = SmsHttpChannel(s).send(international(login, s), text)
         return ok
     if channel == "email":
         message = EmailMessage()
-        message["Subject"] = "Votre code Reserva"
+        message["Subject"] = t("Votre code Reserva")
         message["From"] = s.smtp_from or s.smtp_user
         message["To"] = login
         message.set_content(text)

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { go } from "../lib/nav";
 import { getSession } from "../lib/api";
 import { createProject, listProjects, useLive } from "../lib/store";
+import { tr, trn } from "../lib/i18n";
 
 /** Accueil : la liste des rapports et un bouton pour en créer un. Seul le nom est demandé. */
 export function Reports() {
@@ -22,10 +23,10 @@ export function Reports() {
     <main>
       <header className="top">
         <div>
-          <h1>Mes rapports</h1>
-          <p className="muted">Bonjour {user?.name.split(" ")[0]}</p>
+          <h1>{tr("Mes rapports")}</h1>
+          <p className="muted">{tr("Bonjour {name}", { name: user?.name.split(" ")[0] ?? "" })}</p>
         </div>
-        <button className="icon-btn" onClick={() => go("/compte")} aria-label="Mon compte">
+        <button className="icon-btn" onClick={() => go("/compte")} aria-label={tr("Mon compte")}>
           {user?.name.slice(0, 1).toUpperCase()}
         </button>
       </header>
@@ -33,28 +34,28 @@ export function Reports() {
       {adding ? (
         <form onSubmit={create} className="card stack">
           <label>
-            Nom du chantier
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Villa Odza" autoFocus required />
+            {tr("Nom du chantier")}
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Ex. Villa Odza")} autoFocus required />
           </label>
           <label>
-            Client <span className="muted">(facultatif)</span>
+            {tr("Client")} <span className="muted">{tr("(facultatif)")}</span>
             <input value={client} onChange={(e) => setClient(e.target.value)} />
           </label>
           <div className="row">
             <button type="button" className="btn" onClick={() => setAdding(false)}>
-              Annuler
+              {tr("Annuler")}
             </button>
-            <button className="btn primary">Créer</button>
+            <button className="btn primary">{tr("Créer")}</button>
           </div>
         </form>
       ) : (
         <button className="btn primary big" onClick={() => setAdding(true)}>
-          + Nouveau rapport
+          {tr("+ Nouveau rapport")}
         </button>
       )}
 
       {projects?.length === 0 && !adding && (
-        <p className="empty">Aucun rapport pour l'instant. Créez-en un, puis ajoutez vos photos de défauts.</p>
+        <p className="empty">{tr("Aucun rapport pour l'instant. Créez-en un, puis ajoutez vos photos de défauts.")}</p>
       )}
 
       <ul className="list">
@@ -64,7 +65,7 @@ export function Reports() {
               <div className="grow">
                 <strong>{p.name}</strong>
                 <span className="muted">
-                  {p.total === 0 ? "Aucun défaut noté" : `${p.done} sur ${p.total} corrigé${p.done > 1 ? "s" : ""}`}
+                  {p.total === 0 ? tr("Aucun défaut noté") : trn(p.done, "{n} sur {total} corrigé", "{n} sur {total} corrigés", { total: p.total })}
                 </span>
                 {p.total > 0 && (
                   <div className="bar">

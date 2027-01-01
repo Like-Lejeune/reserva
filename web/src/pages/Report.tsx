@@ -5,6 +5,7 @@ import { PhotoView } from "../lib/PhotoView";
 import { deleteProject, getProject, listDefects, listPhotos, sync, useLive, useSyncState } from "../lib/store";
 import { isDone, isLate, LOTS, SEVERITIES, shortDate, STATUS_LABELS, type Defect, type Photo } from "../lib/types";
 import { Synthesis } from "./Synthesis";
+import { tr, trn } from "../lib/i18n";
 
 async function load(projectId: string) {
   const [project, defects] = await Promise.all([getProject(projectId), listDefects(projectId)]);
@@ -27,8 +28,8 @@ export function Report({ projectId }: { projectId: string }) {
   if (!data.project)
     return (
       <main>
-        <p className="empty">Rapport introuvable.</p>
-        <button className="btn" onClick={() => go("/")}>Retour</button>
+        <p className="empty">{tr("Rapport introuvable.")}</p>
+        <button className="btn" onClick={() => go("/")}>{tr("Retour")}</button>
       </main>
     );
   const { project, defects, photos } = data;
@@ -38,7 +39,7 @@ export function Report({ projectId }: { projectId: string }) {
   async function pdfLink(): Promise<string | null> {
     setMessage("");
     if (!online) {
-      setMessage("Le PDF se prépare sur le serveur : il faut une connexion.");
+      setMessage(tr("Le PDF se prépare sur le serveur : il faut une connexion."));
       return null;
     }
     setBusy(true);
@@ -47,7 +48,7 @@ export function Report({ projectId }: { projectId: string }) {
       const { url } = await api<{ url: string }>(`/projects/${projectId}/share`, { method: "POST" });
       return `${window.location.origin}/api/public/report.pdf?${url.split("?")[1]}`;
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Impossible de préparer le PDF");
+      setMessage(e instanceof Error ? e.message : tr("Impossible de préparer le PDF"));
       return null;
     } finally {
       setBusy(false);
@@ -62,7 +63,7 @@ export function Report({ projectId }: { projectId: string }) {
   async function share() {
     const url = await pdfLink();
     if (!url) return;
-    const text = `Rapport de finition — ${project!.name} : ${defects.length - done} défaut(s) à corriger.`;
+    const text = tr("Rapport de finition — {name} : {done} défaut(s) à corriger.", { name: project!.name, done: defects.length - done });
     if (navigator.share) {
       try {
         await navigator.share({ title: project!.name, text, url });
@@ -75,7 +76,7 @@ export function Report({ projectId }: { projectId: string }) {
   }
 
   async function remove() {
-    if (!window.confirm(`Supprimer le rapport « ${project!.name} » avec ses ${defects.length} défaut(s) et ses photos ?`)) return;
+    if (!window.confirm(tr("Supprimer le rapport « {name} » avec ses {defects} défaut(s) et ses photos ?", { name: project!.name, defects: defects.length }))) return;
     await deleteProject(projectId);
     go("/");
   }
@@ -83,11 +84,11 @@ export function Report({ projectId }: { projectId: string }) {
   return (
     <main className="with-fab">
       <header className="top">
-        <button className="back" onClick={() => go("/")} aria-label="Retour">‹</button>
+        <button className="back" onClick={() => go("/")} aria-label={tr("Retour")}>‹</button>
         <div className="grow">
           <h1>{project.name}</h1>
           <p className="muted">
-            {defects.length === 0 ? "Aucun défaut noté" : `${done} sur ${defects.length} corrigé${done > 1 ? "s" : ""}`}
+            {defects.length === 0 ? tr("Aucun défaut noté") : trn(done, "{n} sur {total} corrigé", "{n} sur {total} corrigés", { total: defects.length })}
             {project.client ? ` · ${project.client}` : ""}
           </p>
         </div>
@@ -97,11 +98,11 @@ export function Report({ projectId }: { projectId: string }) {
         <>
           <div className="bar"><div style={{ width: `${(100 * done) / defects.length}%` }} /></div>
           <div className="row">
-            <button className="btn" onClick={openPdf} disabled={busy}>Voir le PDF</button>
-            <button className="btn primary" onClick={share} disabled={busy}>Partager</button>
+            <button className="btn" onClick={openPdf} disabled={busy}>{tr("Voir le PDF")}</button>
+            <button className="btn primary" onClick={share} disabled={busy}>{tr("Partager")}</button>
           </div>
-          <button className="btn" onClick={() => go(`/r/${projectId}/artisans`)}>Artisans : envoyer à chacun ses défauts</button>
-          {pending > 0 && online && <p className="muted small">Envoi des dernières saisies…</p>}
+          <button className="btn" onClick={() => go(`/r/${projectId}/artisans`)}>{tr("Artisans : envoyer à chacun ses défauts")}</button>
+          {pending > 0 && online && <p className="muted small">{tr("Envoi des dernières saisies…")}</p>}
           {message && <p className="error">{message}</p>}
         </>
       )}
@@ -109,7 +110,7 @@ export function Report({ projectId }: { projectId: string }) {
       <Synthesis project={project} count={defects.length} />
 
       {defects.length === 0 && (
-        <p className="empty">Prenez une photo du premier défaut : appuyez sur le bouton en bas.</p>
+        <p className="empty">{tr("Prenez une photo du premier défaut : appuyez sur le bouton en bas.")}</p>
       )}
 
       <ul className="list">
@@ -120,9 +121,9 @@ export function Report({ projectId }: { projectId: string }) {
         ))}
       </ul>
 
-      <button className="link danger" onClick={remove}>Supprimer ce rapport</button>
+      <button className="link danger" onClick={remove}>{tr("Supprimer ce rapport")}</button>
 
-      <button className="fab" onClick={() => go(`/r/${projectId}/ajouter`)}>+ Ajouter un défaut</button>
+      <button className="fab" onClick={() => go(`/r/${projectId}/ajouter`)}>{tr("+ Ajouter un défaut")}</button>
     </main>
   );
 }
@@ -132,19 +133,19 @@ function DefectRow({ d, photo }: { d: Defect; photo?: Photo }) {
     <button className={`card item ${isDone(d.status) ? "done" : ""}`} onClick={() => go(`/d/${d.id}`)}>
       <PhotoView photo={photo} className="thumb" />
       <div className="grow">
-        <strong>{d.description || d.transcript || "Défaut sans description"}</strong>
+        <strong>{d.description || d.transcript || tr("Défaut sans description")}</strong>
         <span className="muted">
-          {d.number ? `N° ${d.number} · ` : ""}
-          {d.needs_ai ? "Classement en attente" : d.needs_photo_ai ? "Lecture de la photo en attente" : LOTS[d.lot] ?? d.lot}
+          {d.number ? `${tr("N°")} ${d.number} · ` : ""}
+          {d.needs_ai ? tr("Classement en attente") : d.needs_photo_ai ? tr("Lecture de la photo en attente") : LOTS[d.lot] ?? d.lot}
           {d.location ? ` · ${d.location}` : ""}
         </span>
         <span className="chips">
           <span className={`chip s-${d.status}`}>{STATUS_LABELS[d.status]}</span>
           {d.severity !== "mineure" && !isDone(d.status) && <span className={`chip v-${d.severity}`}>{SEVERITIES[d.severity]}</span>}
           {!isDone(d.status) && d.due_date && (
-            <span className={`chip ${isLate(d) ? "late" : ""}`}>{isLate(d) ? "En retard, " : ""}avant le {shortDate(d.due_date)}</span>
+            <span className={`chip ${isLate(d) ? "late" : ""}`}>{isLate(d) ? tr("En retard, avant le {date}", { date: shortDate(d.due_date)! }) : tr("avant le {date}", { date: shortDate(d.due_date)! })}</span>
           )}
-          {d.dirty && <span className="chip">Non envoyé</span>}
+          {d.dirty && <span className="chip">{tr("Non envoyé")}</span>}
         </span>
       </div>
     </button>

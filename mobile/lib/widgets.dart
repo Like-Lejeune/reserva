@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
 import 'models.dart';
 import 'store.dart';
 
@@ -77,10 +78,10 @@ class SyncBanner extends StatelessWidget {
           color = warnRed;
         } else if (!store.online) {
           text = store.pending > 0
-              ? 'Hors connexion, ${store.pending} élément(s) seront envoyés au retour du réseau'
-              : 'Hors connexion, vous pouvez continuer';
+              ? tr('Hors connexion, {pending} élément(s) seront envoyés au retour du réseau', {'pending': store.pending})
+              : tr('Hors connexion, vous pouvez continuer');
         } else if (store.syncing && store.pending > 0) {
-          text = 'Envoi en cours…';
+          text = tr('Envoi en cours…');
         }
         if (text == null) return const SizedBox.shrink();
         return Material(
@@ -90,7 +91,7 @@ class SyncBanner extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Text(
-                store.limit.isNotEmpty && onSeePlans != null ? '$text Touchez pour voir les offres.' : text,
+                store.limit.isNotEmpty && onSeePlans != null ? '$text ${tr('Touchez pour voir les offres.')}' : text,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
               ),
@@ -181,18 +182,18 @@ class Meter extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(label),
-            Text(limit == null ? f(used) : '${f(used)} sur ${f(limit!)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(limit == null ? f(used) : tr('{used} sur {limit}', {'used': f(used), 'limit': f(limit!)}), style: const TextStyle(fontWeight: FontWeight.w700)),
           ],
         ),
         const SizedBox(height: 6),
         if (limit == null)
-          const Text('Illimité', style: TextStyle(color: muted, fontSize: 13))
+          Text(tr('Illimité'), style: const TextStyle(color: muted, fontSize: 13))
         else
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(value: ratio, minHeight: 8, color: color, backgroundColor: const Color(0xFFE3E7EC)),
           ),
-        if (ratio >= 1) const Text('Limite atteinte', style: TextStyle(color: warnRed, fontSize: 13)),
+        if (ratio >= 1) Text(tr('Limite atteinte'), style: const TextStyle(color: warnRed, fontSize: 13)),
       ],
     );
   }

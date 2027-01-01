@@ -15,8 +15,9 @@ from app.billing import credit, fcfa
 from app.config import get_settings
 from app.db import get_session
 from app import notify, ratelimit
+from app.i18n import t
 from app.models import Media, Organization, Project, Reserve, ResetCode, UsageLog, User, WalletTx, now
-from app.plans import MB, PLANS, check_can_add_member, plan_of, public_plans, storage_used
+from app.plans import MB, PLANS, check_can_add_member, plan_label, plan_of, public_plans, storage_used
 from app.subscriptions import subscription_view
 from app.schemas import CreditIn, LoginIn, MemberIn, OrgUpdate, RegisterIn, normalize_login
 
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/api")
 def _org_out(org: Organization) -> dict:
     data = org.model_dump(exclude={"balance_mfcfa", "logo_filename"})
     plan = org.plan if org.plan in PLANS else "gratuit"
-    return {**data, "plan": plan, "plan_label": PLANS[plan]["label"], "balance_fcfa": fcfa(org.balance_mfcfa),
+    return {**data, "plan": plan, "plan_label": plan_label(plan), "balance_fcfa": fcfa(org.balance_mfcfa),
             "has_logo": bool(org.logo_filename)}
 
 
@@ -263,7 +264,7 @@ def account_usage(user: User = Depends(current_user), db: Session = Depends(get_
     photos = db.exec(select(func.count()).select_from(Media).join(Reserve, Reserve.id == Media.reserve_id)
                      .join(Project, Project.id == Reserve.project_id).where(Project.org_id == org.id)).one()
     return {
-        "plan": {"key": org.plan if org.plan in PLANS else "gratuit", "label": plan["label"], "price_fcfa": plan["price_fcfa"]},
+        "plan": {"key": org.plan if org.plan in PLANS else "gratuit", "label": t(plan["label"]), "price_fcfa": plan["price_fcfa"]},
         "subscription": subscription_view(db, org),
         "storage": {"used_bytes": storage_used(db, org.id), "limit_bytes": plan["storage_mb"] * MB if plan["storage_mb"] else None},
         "reports": {"used": db.exec(select(func.count()).select_from(Project).where(Project.org_id == org.id)).one(),

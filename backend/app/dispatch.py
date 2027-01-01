@@ -10,6 +10,7 @@ from urllib.parse import quote
 import httpx
 
 from app.config import Settings, get_settings
+from app.i18n import t
 from app.models import Company, Project, Reserve
 from app.vocab import LOTS, SEVERITIES
 
@@ -20,24 +21,24 @@ def clean_phone(phone: str) -> str:
 
 def build_message(project: Project, company: Company, reserves: list[Reserve], report_url: str) -> str:
     lines = [
-        f"*{project.name}* — réserves à lever",
-        f"Entreprise : {company.name} ({LOTS.get(company.lot, company.lot)})",
-        f"{len(reserves)} réserve(s) ouverte(s) :",
+        t("*{project}* — réserves à lever", project=project.name),
+        t("Entreprise : {company} ({lot})", company=company.name, lot=t(LOTS.get(company.lot, company.lot))),
+        t("{n} réserve(s) ouverte(s) :", n=len(reserves)),
         "",
     ]
     for r in reserves[:15]:
-        where = f"{r.location} : " if r.location else ""
-        lines.append(f"{r.number}. {where}{r.description} [{SEVERITIES.get(r.severity, r.severity)}]")
+        where = f"{r.location}{t(' : ')}" if r.location else ""
+        lines.append(f"{r.number}. {where}{r.description} [{t(SEVERITIES.get(r.severity, r.severity))}]")
         if r.action:
             lines.append(f"   → {r.action}")
     if len(reserves) > 15:
-        lines.append(f"… et {len(reserves) - 15} autre(s), voir le rapport.")
-    lines += ["", f"Rapport PDF avec photos : {report_url}"]
+        lines.append(t("… et {n} autre(s), voir le rapport.", n=len(reserves) - 15))
+    lines += ["", t("Rapport PDF avec photos : {url}", url=report_url)]
     return "\n".join(lines)
 
 
 def build_sms(project: Project, reserves: list[Reserve], report_url: str) -> str:
-    return f"{project.name}: {len(reserves)} reserve(s) a lever. Detail: {report_url}"
+    return t("{project}: {n} reserve(s) a lever. Detail: {url}", project=project.name, n=len(reserves), url=report_url)
 
 
 def wa_link(phone: str, text: str) -> str:

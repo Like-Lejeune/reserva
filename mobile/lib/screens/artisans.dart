@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -56,7 +57,7 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
         _companies = ((p['companies'] ?? []) as List).cast<Map<String, dynamic>>();
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.offline ? 'Les artisans se gèrent avec une connexion.' : e.message);
+      if (mounted) setState(() => _error = e.offline ? tr('Les artisans se gèrent avec une connexion.') : e.message);
     }
   }
 
@@ -72,7 +73,7 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
       if (mounted) {
         setState(() {
           _upgrade = e.status == 402;
-          _error = e.offline ? 'Pas de connexion.' : e.message;
+          _error = e.offline ? tr('Pas de connexion.') : e.message;
         });
       }
     } finally {
@@ -82,7 +83,7 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
 
   Future<void> _add() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = "Entrez le nom de l'artisan.");
+      setState(() => _error = tr("Entrez le nom de l'artisan."));
       return;
     }
     await _run(() async {
@@ -102,11 +103,11 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Retirer ${c['name']} de ce chantier ?'),
-        content: const Text('Ses défauts restent dans le rapport.'),
+        title: Text(tr('Retirer {name} de ce chantier ?', {'name': c['name']})),
+        content: Text(tr('Ses défauts restent dans le rapport.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Retirer', style: TextStyle(color: warnRed))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Retirer'), style: const TextStyle(color: warnRed))),
         ],
       ),
     );
@@ -126,7 +127,7 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
 
   Future<void> _sendWhatsapp(String link) async {
     if (!await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication) && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("WhatsApp n'a pas pu s'ouvrir.")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr("WhatsApp n'a pas pu s'ouvrir."))));
     }
   }
 
@@ -149,7 +150,7 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Artisans', style: TextStyle(fontWeight: FontWeight.w800)),
+            Text(tr('Artisans'), style: const TextStyle(fontWeight: FontWeight.w800)),
             if (_project.isNotEmpty) Text(_project, style: const TextStyle(color: muted, fontSize: 13)),
           ],
         ),
@@ -159,11 +160,11 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
         children: [
           if (companies == null && _error.isEmpty) const Center(child: CircularProgressIndicator()),
           if (companies != null && companies.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 14),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
               child: Text(
-                'Ajoutez les artisans du chantier. Chacun recevra les défauts de son corps de métier.',
-                style: TextStyle(color: muted),
+                tr('Ajoutez les artisans du chantier. Chacun recevra les défauts de son corps de métier.'),
+                style: const TextStyle(color: muted),
               ),
             ),
           for (final c in companies ?? const <Map<String, dynamic>>[])
@@ -173,17 +174,17 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
                 child: ListTile(
                   title: Text('${c['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(
-                    '${lots[c['lot']] ?? c['lot']}, ${((c['phone'] ?? '') as String).isEmpty ? 'sans numéro' : c['phone']}',
+                    '${lots[c['lot']] ?? c['lot']}, ${((c['phone'] ?? '') as String).isEmpty ? tr('sans numéro') : c['phone']}',
                   ),
                   trailing: TextButton(
                     onPressed: _busy ? null : () => _remove(c),
-                    child: const Text('Retirer', style: TextStyle(color: warnRed)),
+                    child: Text(tr('Retirer'), style: const TextStyle(color: warnRed)),
                   ),
                 ),
               ),
             ),
           if (companies != null && companies.isNotEmpty) ...[
-            FilledButton(onPressed: _busy ? null : _prepare, child: const Text("Préparer l'envoi des défauts")),
+            FilledButton(onPressed: _busy ? null : _prepare, child: Text(tr("Préparer l'envoi des défauts"))),
             const SizedBox(height: 14),
           ],
           if (_error.isNotEmpty)
@@ -197,58 +198,58 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
                     TextButton(
                       onPressed: () =>
                           Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
-                      child: const Text('Voir les offres'),
+                      child: Text(tr('Voir les offres')),
                     ),
                 ],
               ),
             ),
           if (_outgoing != null)
             _card([
-              const Text('Messages prêts', style: title),
+              Text(tr('Messages prêts'), style: title),
               const SizedBox(height: 8),
               if (_outgoing!.isEmpty)
-                const Text(
-                  'Aucun défaut à corriger pour ces artisans. Vérifiez que le corps de métier de chaque défaut correspond.',
-                  style: TextStyle(color: muted),
+                Text(
+                  tr('Aucun défaut à corriger pour ces artisans. Vérifiez que le corps de métier de chaque défaut correspond.'),
+                  style: const TextStyle(color: muted),
                 ),
               for (final o in _outgoing!) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(child: Text('${o['company']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    Text('${o['reserve_count']} défaut${(o['reserve_count'] as int) > 1 ? 's' : ''}'),
+                    Text(trn(o['reserve_count'] as int, '{n} défaut', '{n} défauts')),
                   ],
                 ),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Voir le message', style: TextStyle(fontSize: 14)),
+                  title: Text(tr('Voir le message'), style: const TextStyle(fontSize: 14)),
                   children: [SelectableText('${o['message']}', style: const TextStyle(fontSize: 13))],
                 ),
                 if (o['whatsapp_link'] != null)
                   FilledButton.icon(
                     onPressed: () => _sendWhatsapp(o['whatsapp_link'] as String),
                     icon: const Icon(Icons.send_outlined),
-                    label: const Text('Envoyer par WhatsApp'),
+                    label: Text(tr('Envoyer par WhatsApp')),
                   )
                 else
-                  const Text("Ajoutez son numéro pour l'envoyer par WhatsApp.", style: TextStyle(color: muted, fontSize: 13)),
+                  Text(tr("Ajoutez son numéro pour l'envoyer par WhatsApp."), style: const TextStyle(color: muted, fontSize: 13)),
                 const Divider(height: 24),
               ],
             ]),
           if (companies != null)
             _card([
-              const Text('Ajouter un artisan', style: title),
+              Text(tr('Ajouter un artisan'), style: title),
               const SizedBox(height: 12),
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nom', hintText: 'Ex. Ets Plomberie Nkolo'),
+                decoration: InputDecoration(labelText: tr('Nom'), hintText: tr('Ex. Ets Plomberie Nkolo')),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: _lot,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Corps de métier'),
+                decoration: InputDecoration(labelText: tr('Corps de métier')),
                 items: [for (final e in lots.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
                 onChanged: (v) => setState(() => _lot = v ?? _lot),
               ),
@@ -256,14 +257,14 @@ class _ArtisansScreenState extends State<ArtisansScreen> {
               TextField(
                 controller: _phone,
                 keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Numéro WhatsApp',
+                decoration: InputDecoration(
+                  labelText: tr('Numéro WhatsApp'),
                   hintText: '237 6XX XX XX XX',
-                  helperText: "Avec l'indicatif du pays (237 pour le Cameroun).",
+                  helperText: tr("Avec l'indicatif du pays (237 pour le Cameroun)."),
                 ),
               ),
               const SizedBox(height: 14),
-              OutlinedButton(onPressed: _busy ? null : _add, child: const Text('Ajouter')),
+              OutlinedButton(onPressed: _busy ? null : _add, child: Text(tr('Ajouter'))),
             ]),
         ],
       ),

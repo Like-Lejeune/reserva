@@ -14,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'models.dart';
 
 const _uuid = Uuid();
@@ -243,7 +244,7 @@ class Store extends ChangeNotifier {
       online = !e.offline;
       if (!e.offline) error = e.message;
     } catch (e) {
-      error = 'Synchronisation interrompue';
+      error = tr('Synchronisation interrompue');
       debugPrint('sync: $e');
     } finally {
       syncing = false;
@@ -309,7 +310,7 @@ class Store extends ChangeNotifier {
       final res = await Api.post('/sync/push', {'reserves': dirty.map((x) => x.toServer()).toList()}) as Map<String, dynamic>;
       for (final r in (res['results'] as List).cast<Map<String, dynamic>>()) {
         final x = dirty.firstWhere((e) => e.id == r['id']);
-        if (r['result'] == 'rejected') error = (r['detail'] ?? 'Une modification a été refusée').toString();
+        if (r['result'] == 'rejected') error = (r['detail'] ?? tr('Une modification a été refusée')).toString();
         // Modifié pendant l'envoi : on garde la version la plus récente, elle partira au prochain passage.
         final current = await getDefect(x.id);
         if (current != null && current.updatedAt != x.updatedAt) {

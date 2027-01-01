@@ -53,6 +53,9 @@ jobs:
           rm -f test/widget_test.dart   # exemple généré par flutter create, sans rapport avec Reserva
           python3 tool/preparer_android.py
 
+      - name: Français et anglais complets
+        run: python3 tool/verifier_langues.py
+
       - name: Dépendances
         run: flutter pub get
 

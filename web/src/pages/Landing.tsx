@@ -8,21 +8,21 @@ import { fcfa, type Plan } from "../lib/types";
 import { ChantierCanvas } from "./ChantierCanvas";
 import { DictationDemo } from "./DictationDemo";
 import { GlyphBackground } from "./GlyphBackground";
-import { PLAN_EN, TEXTS, initialLang, rememberLang, type Lang } from "../lib/vitrine-i18n";
+import { PLAN_EN, TEXTS } from "../lib/vitrine-i18n";
+import { LangSwitch, useLang, type Lang } from "../lib/i18n";
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Page d'accueil, sur le modèle de Superlog : fond vivant, titre sur deux tons, quatre temps illustrés, entonnoir. */
 export function Landing() {
-  const [lang, setLang] = useState<Lang>(initialLang);
+  const lang = useLang();
   const [plans, setPlans] = useState<Plan[]>([]);
   const t = TEXTS[lang];
 
   useEffect(() => {
     api<Plan[]>("/plans").then(setPlans).catch(() => setPlans([]));
-  }, []);
+  }, [lang]); // les libellés des offres viennent du serveur, dans la langue demandée
   useEffect(() => {
-    rememberLang(lang);
     document.title = t.title;
   }, [lang, t.title]);
 
@@ -41,11 +41,7 @@ export function Landing() {
               <a href="#entreprises" onClick={(e) => scrollTo(e, "entreprises")}>{t.nav.business}</a>
               <a href="#offres" onClick={(e) => scrollTo(e, "offres")}>{t.nav.pricing}</a>
               <button className="vt-link" onClick={signIn}>{t.nav.signIn}</button>
-              <div className="vt-lang" role="group" aria-label="Langue / Language">
-                {(["fr", "en"] as Lang[]).map((l) => (
-                  <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>
-                ))}
-              </div>
+              <LangSwitch className="vt-lang" />
               <button className="vt-btn vt-btn-amber" onClick={start}>{t.nav.start}</button>
             </div>
           </nav>

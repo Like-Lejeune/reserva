@@ -5,15 +5,18 @@ Un seul serveur fait tout : l'API sous /api et l'application mobile compilée (w
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.account import router as account_router
 from app.admin import router as admin_router
 from app.api import router
 from app.config import get_settings
 from app.db import init_db
+from app.i18n import LangMiddleware, t
 from app.subscriptions import router as subscriptions_router
 
 
@@ -46,6 +49,27 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Reserva — rapports de finition", version="0.2.0", lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=get_settings().cors_origins,
                        allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(LangMiddleware)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def translated_error(_: Request, e: StarletteHTTPException) -> JSONResponse:
+        """Toutes les erreurs sortent dans la langue de l'utilisateur."""
+        detail = t(e.detail) if isinstance(e.detail, str) else e.detail
+        return JSONResponse({"detail": detail}, status_code=e.status_code, headers=e.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def translated_validation(_: Request, e: RequestValidationError) -> JSONResponse:
+        """Une phrase lisible par champ fautif, au lieu du message technique de la bibliothèque."""
+        def message(err: dict) -> str:
+            if err["type"] == "value_error":
+                return t(str(err["msg"]).removeprefix("Value error, "))
+            if err["type"] == "string_too_short" and err.get("ctx", {}).get("min_length", 0) > 1:
+                return t("{n} caractères minimum", n=err["ctx"]["min_length"])
+            return t("Certaines informations sont incomplètes ou invalides")
+
+        return JSONResponse({"detail": [{"loc": list(x["loc"]), "type": x["type"], "msg": message(x)} for x in e.errors()]},
+                            status_code=422)
+
     app.include_router(account_router)
     app.include_router(admin_router)
     app.include_router(subscriptions_router)

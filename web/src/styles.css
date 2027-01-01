@@ -370,3 +370,10 @@ input:disabled { background: var(--bg); color: var(--muted); }
 .vt .vt-closing .vt-reveal { animation-range: entry 0% entry 100%; }
 /* Lignes d'explication sous une grille : un peu d'air. */
 .vt .vt-grid6 + .vt-who, .vt .vt-plans + .vt-small, .vt .vt-funnel + .vt-small { margin-top: 20px; }
+
+/* ---------- langue ---------- */
+.lang-switch { display: inline-flex; flex: none; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
+.lang-switch button { min-width: 48px; min-height: 40px; padding: 0 14px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.lang-switch button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.login .lang-switch { align-self: center; }
+.side-foot .lang-switch { align-self: flex-start; margin-bottom: 12px; }

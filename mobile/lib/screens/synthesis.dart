@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -41,7 +42,7 @@ class _SynthesisCardState extends State<SynthesisCard> {
     try {
       await action();
     } on ApiException catch (e) {
-      if (mounted) setState(() => _message = e.offline ? 'La synthèse se rédige avec une connexion.' : e.message);
+      if (mounted) setState(() => _message = e.offline ? tr('La synthèse se rédige avec une connexion.') : e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -73,16 +74,15 @@ class _SynthesisCardState extends State<SynthesisCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Synthèse du rapport', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            Text(tr('Synthèse du rapport'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             if (_editing)
               TextField(controller: _text, minLines: 6, maxLines: 16, textCapitalization: TextCapitalization.sentences)
             else if (paragraphs.isEmpty)
               Text(
                 _canWrite
-                    ? "L'IA rédige le bilan du chantier : défauts corrigés, points urgents, corps de métier concernés "
-                        'et une proposition pour la réception. Vous la relisez avant de partager le PDF.'
-                    : "La synthèse n'est pas encore rédigée. L'ingénieur s'en charge.",
+                    ? tr("L'IA rédige le bilan du chantier : défauts corrigés, points urgents, corps de métier concernés et une proposition pour la réception. Vous la relisez avant de partager le PDF.")
+                    : tr("La synthèse n'est pas encore rédigée. L'ingénieur s'en charge."),
                 style: const TextStyle(color: muted),
               )
             else
@@ -100,17 +100,17 @@ class _SynthesisCardState extends State<SynthesisCard> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _busy ? null : () => setState(() => _editing = false),
-                        child: const Text('Annuler'),
+                        child: Text(tr('Annuler')),
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Expanded(child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Enregistrer'))),
+                    Expanded(child: FilledButton(onPressed: _busy ? null : _save, child: Text(tr('Enregistrer')))),
                   ],
                 )
               else if (paragraphs.isEmpty)
                 FilledButton(
                   onPressed: _busy ? null : _write,
-                  child: Text(_busy ? 'Rédaction…' : 'Rédiger la synthèse'),
+                  child: Text(_busy ? tr('Rédaction…') : tr('Rédiger la synthèse')),
                 )
               else
                 Row(
@@ -123,22 +123,22 @@ class _SynthesisCardState extends State<SynthesisCard> {
                                   _text.text = summary;
                                   _editing = true;
                                 }),
-                        child: const Text('Corriger'),
+                        child: Text(tr('Corriger')),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _busy ? null : _write,
-                        child: Text(_busy ? 'Rédaction…' : 'Réécrire'),
+                        child: Text(_busy ? tr('Rédaction…') : tr('Réécrire')),
                       ),
                     ),
                   ],
                 ),
               const SizedBox(height: 6),
-              const Text(
-                'Relisez-la et corrigez-la si besoin : elle figurera en tête du PDF.',
-                style: TextStyle(color: muted, fontSize: 13),
+              Text(
+                tr('Relisez-la et corrigez-la si besoin : elle figurera en tête du PDF.'),
+                style: const TextStyle(color: muted, fontSize: 13),
               ),
             ],
           ],

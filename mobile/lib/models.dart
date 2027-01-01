@@ -1,6 +1,8 @@
 /// Modèles de données, identiques à ceux du serveur et de l'application web.
 library;
 
+import 'i18n.dart';
+
 int _b(bool v) => v ? 1 : 0;
 bool _t(Object? v) => v == 1 || v == true;
 
@@ -176,7 +178,7 @@ class Photo {
       {'id': id, 'reserve_id': reserveId, 'kind': kind, 'path': path, 'uploaded': _b(uploaded)};
 }
 
-const Map<String, String> lots = {
+Map<String, String> get lots => labels(const {
   'gros_oeuvre': 'Gros œuvre',
   'maconnerie': 'Maçonnerie / enduits',
   'etancheite': 'Étanchéité / toiture',
@@ -192,17 +194,18 @@ const Map<String, String> lots = {
   'vrd': 'Extérieurs / VRD',
   'nettoyage': 'Nettoyage',
   'autre': 'Autre',
-};
+});
 
-const Map<String, String> severities = {'mineure': 'Mineur', 'majeure': 'Important', 'bloquante': 'Urgent'};
+Map<String, String> get severities =>
+    labels(const {'mineure': 'Mineur', 'majeure': 'Important', 'bloquante': 'Urgent'});
 
 // Mots simples à l'écran ; le PDF garde le vocabulaire officiel (réserve, levée).
-const Map<String, String> statusLabels = {
+Map<String, String> get statusLabels => labels(const {
   'ouverte': 'À corriger',
   'levee_declaree': 'Corrigé, à vérifier',
   'levee': 'Corrigé',
   'refusee': 'À reprendre',
-};
+});
 
 /// Date du jour au format « AAAA-MM-JJ ».
 String isoDay(DateTime d) =>
@@ -211,12 +214,13 @@ String isoDay(DateTime d) =>
 /// Dans `n` jours, au format « AAAA-MM-JJ ».
 String inDays(int n) => isoDay(DateTime.now().add(Duration(days: n)));
 
-const _months = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const _monthsFr = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const _monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
 
 /// « 2026-11-30 » -> « 30 nov. »
 String shortDate(String iso) {
   final d = DateTime.tryParse(iso);
-  return d == null ? iso : '${d.day} ${_months[d.month - 1]}';
+  return d == null ? iso : '${d.day} ${(isEnglish ? _monthsEn : _monthsFr)[d.month - 1]}';
 }
 
 /// « 2026-11-30 » -> « 30/11/2026 »
@@ -225,12 +229,12 @@ String longDate(String iso) {
   return d == null ? iso : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
 }
 
-/// 12500 -> « 12 500 FCFA »
+/// 12500 -> « 12 500 FCFA », ou « 12,500 FCFA » en anglais
 String fcfa(num value) {
   final digits = value.round().abs().toString();
   final out = StringBuffer();
   for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(' ');
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(isEnglish ? ',' : ' ');
     out.write(digits[i]);
   }
   return '${value < 0 ? '-' : ''}$out FCFA';
@@ -238,6 +242,7 @@ String fcfa(num value) {
 
 String bytesLabel(num n) {
   const mb = 1024 * 1024;
-  if (n >= 1024 * mb) return '${(n / (1024 * mb)).toStringAsFixed(1).replaceAll('.', ',')} Go';
-  return '${(n / mb).toStringAsFixed(n < 10 * mb ? 1 : 0).replaceAll('.', ',')} Mo';
+  final comma = isEnglish ? '.' : ',';
+  if (n >= 1024 * mb) return '${(n / (1024 * mb)).toStringAsFixed(1).replaceAll('.', comma)} ${tr('Go')}';
+  return '${(n / mb).toStringAsFixed(n < 10 * mb ? 1 : 0).replaceAll('.', comma)} ${tr('Mo')}';
 }

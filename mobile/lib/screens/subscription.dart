@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
 
+const _monthsFr = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const _monthsEn = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
 String _date(String iso) {
-  const months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   final d = DateTime.parse(iso).toLocal();
-  return '${d.day} ${months[d.month - 1]} ${d.year}';
+  return '${d.day} ${(isEnglish ? _monthsEn : _monthsFr)[d.month - 1]} ${d.year}';
 }
 
 /// Mon abonnement : où j'en suis, changer ou renouveler, payer par Mobile Money, recharger le crédit IA.
@@ -70,7 +73,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         if (_operator.isEmpty && operators.isNotEmpty) _operator = operators.first['code'] as String;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.offline ? "L'abonnement se gère avec une connexion." : e.message);
+      if (mounted) setState(() => _error = e.offline ? tr("L'abonnement se gère avec une connexion.") : e.message);
     }
   }
 
@@ -100,7 +103,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       _phase = 'idle';
       _chosen = '';
       _quote = null;
-      _notice = 'Paiement reçu. Merci !';
+      _notice = tr('Paiement reçu. Merci !');
     });
     _load();
     unawaited(store.sync()); // met à jour l'offre affichée ailleurs
@@ -108,7 +111,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   void _failed(String message) => setState(() {
         _phase = 'idle';
-        _error = message.isEmpty ? "Le paiement n'a pas abouti." : message;
+        _error = message.isEmpty ? tr("Le paiement n'a pas abouti.") : message;
       });
 
   /// Après l'envoi, l'utilisateur valide sur son téléphone ; on interroge toutes les 3 s, 3 minutes au plus.
@@ -125,7 +128,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
       }
       if (!mounted) return;
       if (tries >= 60) {
-        return _failed("Pas encore de confirmation. Si vous avez validé, l'offre s'activera toute seule dans quelques minutes.");
+        return _failed(tr("Pas encore de confirmation. Si vous avez validé, l'offre s'activera toute seule dans quelques minutes."));
       }
       _follow(id, tries + 1);
     });
@@ -153,7 +156,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     try {
       await Api.post('/subscription/trial', {'plan': plan});
       if (!mounted) return;
-      setState(() => _notice = 'Essai gratuit démarré.');
+      setState(() => _notice = tr('Essai gratuit démarré.'));
       await _load();
       unawaited(store.sync());
     } on ApiException catch (e) {
@@ -173,7 +176,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Recharger mon crédit IA', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              Text(tr('Recharger mon crédit IA'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
               SegmentedButton<int>(
                 segments: [for (final a in [1000, 2000, 5000]) ButtonSegment(value: a, label: Text(fcfa(a)))],
@@ -181,7 +184,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 onSelectionChanged: (s) => setSheet(() => amount = s.first),
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('Recharger ${fcfa(amount)}')),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Recharger {amount}', {'amount': fcfa(amount)}))),
             ],
           ),
         ),
@@ -216,9 +219,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Widget build(BuildContext context) {
     final sub = _sub;
     return Scaffold(
-      appBar: AppBar(title: const Text('Mon abonnement', style: TextStyle(fontWeight: FontWeight.w800))),
+      appBar: AppBar(title: Text(tr('Mon abonnement'), style: const TextStyle(fontWeight: FontWeight.w800))),
       body: sub == null
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error.isEmpty ? 'Chargement…' : _error, textAlign: TextAlign.center)))
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error.isEmpty ? tr('Chargement…') : _error, textAlign: TextAlign.center)))
           : ListView(padding: const EdgeInsets.all(16), children: _content(sub)),
     );
   }
@@ -242,26 +245,26 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
-                  child: Text('Offre ${sub['plan_label']}${sub['source'] == 'essai' ? ' (essai gratuit)' : ''}',
+                  child: Text(tr(sub['source'] == 'essai' ? 'Offre {plan} (essai gratuit)' : 'Offre {plan}', {'plan': sub['plan_label']}),
                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 ),
-                if (daysLeft != null) Text(daysLeft == 0 ? 'Dernier jour' : '$daysLeft jour${daysLeft > 1 ? 's' : ''} restant${daysLeft > 1 ? 's' : ''}'),
+                if (daysLeft != null) Text(daysLeft == 0 ? tr('Dernier jour') : trn(daysLeft, '{n} jour restant', '{n} jours restants')),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               sub['until'] != null
-                  ? "Valable jusqu'au ${_date(sub['until'] as String)}. Sans renouvellement, votre compte repasse en Gratuit et rien n'est supprimé."
-                  : (paid ? 'Sans date de fin.' : 'Gratuit, sans limite de durée.'),
+                  ? tr("Valable jusqu'au {until}. Sans renouvellement, votre compte repasse en Gratuit et rien n'est supprimé.", {'until': _date(sub['until'] as String)})
+                  : (paid ? tr('Sans date de fin.') : tr('Gratuit, sans limite de durée.')),
               style: const TextStyle(color: muted, fontSize: 13),
             ),
           ],
         ),
       ),
       SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'mois', label: Text('Mensuel')),
-          ButtonSegment(value: 'an', label: Text('Annuel, 2 mois offerts')),
+        segments: [
+          ButtonSegment(value: 'mois', label: Text(tr('Mensuel'))),
+          ButtonSegment(value: 'an', label: Text(tr('Annuel, 2 mois offerts'))),
         ],
         selected: {_period},
         onSelectionChanged: _busy
@@ -283,7 +286,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(p['label'] as String, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  Text('${fcfa((_period == 'an' ? (p['price_year_fcfa'] ?? (p['price_fcfa'] as num) * 10) : p['price_fcfa']) as num)} par $_period'),
+                  Text(_period == 'an'
+                      ? tr('{price} par an', {'price': fcfa((p['price_year_fcfa'] ?? (p['price_fcfa'] as num) * 10) as num)})
+                      : tr('{price} par mois', {'price': fcfa(p['price_fcfa'] as num)})),
                 ],
               ),
               const SizedBox(height: 4),
@@ -303,7 +308,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                               });
                               _refreshQuote();
                             },
-                      child: Text(p['key'] == sub['plan'] ? 'Renouveler' : 'Choisir'),
+                      child: Text(p['key'] == sub['plan'] ? tr('Renouveler') : tr('Choisir')),
                     ),
                   ),
                   if (sub['trial_available'] == true) ...[
@@ -311,7 +316,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: _busy ? null : () => _trial(p['key'] as String),
-                        child: Text('Essayer ${sub['trial_days']} jours'),
+                        child: Text(tr('Essayer {trial_days} jours', {'trial_days': sub['trial_days']})),
                       ),
                     ),
                   ],
@@ -327,13 +332,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (q != null) ...[
-                _billLine('Offre ${q['plan_label']}, ${q['period_label']}', fcfa(q['base_fcfa'] as num)),
-                if ((q['discount_fcfa'] as num) > 0) _billLine('Code ${q['promo_code']}', '- ${fcfa(q['discount_fcfa'] as num)}'),
-                if ((q['prorata_fcfa'] as num) > 0) _billLine("Déjà payé sur l'offre en cours", '- ${fcfa(q['prorata_fcfa'] as num)}'),
+                _billLine(tr('Offre {plan_label}, {period_label}', {'plan_label': q['plan_label'], 'period_label': q['period_label']}), fcfa(q['base_fcfa'] as num)),
+                if ((q['discount_fcfa'] as num) > 0) _billLine(tr('Code {promo_code}', {'promo_code': q['promo_code']}), '- ${fcfa(q['discount_fcfa'] as num)}'),
+                if ((q['prorata_fcfa'] as num) > 0) _billLine(tr("Déjà payé sur l'offre en cours"), '- ${fcfa(q['prorata_fcfa'] as num)}'),
                 const Divider(),
-                _billLine('À payer', fcfa(q['amount_fcfa'] as num), total: true),
+                _billLine(tr('À payer'), fcfa(q['amount_fcfa'] as num), total: true),
                 Text(
-                  '${q['renewal'] == true ? 'Prolonge votre offre' : 'Valable'} du ${_date(q['starts_at'] as String)} au ${_date(q['ends_at'] as String)}.',
+                  tr(q['renewal'] == true ? 'Prolonge votre offre du {from} au {to}.' : 'Valable du {from} au {to}.',
+                      {'from': _date(q['starts_at'] as String), 'to': _date(q['ends_at'] as String)}),
                   style: const TextStyle(color: muted, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
@@ -344,11 +350,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     child: TextField(
                       controller: _promo,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(labelText: 'Code promo (facultatif)'),
+                      decoration: InputDecoration(labelText: tr('Code promo (facultatif)')),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  SizedBox(width: 110, child: OutlinedButton(onPressed: _busy ? null : _refreshQuote, child: const Text('Appliquer'))),
+                  SizedBox(width: 110, child: OutlinedButton(onPressed: _busy ? null : _refreshQuote, child: Text(tr('Appliquer')))),
                 ],
               ),
               const SizedBox(height: 12),
@@ -365,11 +371,11 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                             'operator': _operator,
                             'promo_code': (q['promo_code'] ?? '') as String,
                           }),
-                  child: Text(_phase == 'sending' ? 'Envoi…' : (q == null ? 'Payer' : 'Payer ${fcfa(q['amount_fcfa'] as num)}')),
+                  child: Text(_phase == 'sending' ? tr('Envoi…') : (q == null ? tr('Payer') : tr('Payer {amount}', {'amount': fcfa(q['amount_fcfa'] as num)}))),
                 ),
               ] else
-                const Text("Le paiement en ligne n'est pas encore disponible. Contactez-nous pour activer cette offre.",
-                    style: TextStyle(color: muted)),
+                Text(tr("Le paiement en ligne n'est pas encore disponible. Contactez-nous pour activer cette offre."),
+                    style: const TextStyle(color: muted)),
             ],
           ),
         ),
@@ -377,7 +383,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         _box(
           color: const Color(0xFFFFF4DC),
           border: const Color(0xFFFFF4DC),
-          child: const Text('Validez le paiement sur votre téléphone. Cet écran se met à jour tout seul.', style: TextStyle(fontWeight: FontWeight.w600)),
+          child: Text(tr('Validez le paiement sur votre téléphone. Cet écran se met à jour tout seul.'), style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
       if (_notice.isNotEmpty)
         _box(
@@ -391,12 +397,12 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         const SizedBox(height: 12),
         OutlinedButton(
           onPressed: _busy || _phone.text.trim().isEmpty ? null : _topup,
-          child: const Text('Recharger mon crédit IA'),
+          child: Text(tr('Recharger mon crédit IA')),
         ),
         const SizedBox(height: 12),
       ],
       if (payments.isNotEmpty) ...[
-        const Text('Mes paiements', style: TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr('Mes paiements'), style: const TextStyle(fontWeight: FontWeight.w700)),
         for (final p in payments)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -408,7 +414,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               children: [
                 Text(fcfa(p['amount_fcfa'] as num)),
                 Text(
-                  p['status'] == 'reussi' ? 'Payé' : (p['status'] == 'echoue' ? 'Échoué' : 'En attente'),
+                  p['status'] == 'reussi' ? tr('Payé') : (p['status'] == 'echoue' ? tr('Échoué') : tr('En attente')),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -426,7 +432,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   List<Widget> _payFields() => [
         DropdownButtonFormField<String>(
           value: _operator.isEmpty ? null : _operator,
-          decoration: const InputDecoration(labelText: 'Opérateur'),
+          decoration: InputDecoration(labelText: tr('Opérateur')),
           items: [for (final o in _operators) DropdownMenuItem(value: o['code'] as String, child: Text(o['name'] as String))],
           onChanged: _busy ? null : (v) => setState(() => _operator = v ?? _operator),
         ),
@@ -434,7 +440,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         TextField(
           controller: _phone,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(labelText: 'Numéro Mobile Money', hintText: '6XX XX XX XX'),
+          decoration: InputDecoration(labelText: tr('Numéro Mobile Money'), hintText: '6XX XX XX XX'),
           onChanged: (_) => setState(() {}),
         ),
       ];

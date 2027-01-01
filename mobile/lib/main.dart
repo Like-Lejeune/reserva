@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
+import 'i18n.dart';
 import 'screens/login.dart';
 import 'screens/reports.dart';
 import 'store.dart';
@@ -11,6 +12,7 @@ import 'widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadLang();
   await Api.load();
   runApp(const ReservaApp());
 }
@@ -31,11 +33,24 @@ class _ReservaAppState extends State<ReservaApp> with WidgetsBindingObserver {
     if (Api.session.value == null) _navigator.currentState?.popUntil((route) => route.isFirst);
   }
 
+  /// Langue changée : tous les écrans ouverts sont redessinés, sans perdre ce qui est en cours de saisie.
+  void _onLang() {
+    void redraw(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(redraw);
+    }
+
+    setState(() {});
+    context.visitChildElements(redraw);
+    unawaited(store.sync()); // met à jour les libellés venus du serveur
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     Api.session.addListener(_onSession);
+    appLang.addListener(_onLang);
     // Envoi automatique : au démarrage, au retour dans l'application, puis chaque minute.
     unawaited(store.sync());
     _timer = Timer.periodic(const Duration(minutes: 1), (_) => unawaited(store.sync()));
@@ -45,6 +60,7 @@ class _ReservaAppState extends State<ReservaApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Api.session.removeListener(_onSession);
+    appLang.removeListener(_onLang);
     _timer?.cancel();
     super.dispose();
   }
@@ -61,7 +77,7 @@ class _ReservaAppState extends State<ReservaApp> with WidgetsBindingObserver {
       title: 'Reserva',
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
-      locale: const Locale('fr'),
+      locale: Locale(appLang.value),
       supportedLocales: const [Locale('fr'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

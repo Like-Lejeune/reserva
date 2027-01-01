@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../store.dart';
 import '../widgets.dart';
@@ -55,7 +56,7 @@ class _ReportScreenState extends State<ReportScreen> {
       final query = Uri.parse(res['url'] as String).query;
       return '$apiUrl/api/public/report.pdf?$query';
     } on ApiException catch (e) {
-      _say(e.offline ? 'Le PDF se prépare sur le serveur : il faut une connexion.' : e.message);
+      _say(e.offline ? tr('Le PDF se prépare sur le serveur : il faut une connexion.') : e.message);
       return null;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -70,18 +71,18 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _share(Project project, int remaining) async {
     final url = await _pdfLink();
     if (url == null) return;
-    await Share.share('Rapport de finition, ${project.name} : $remaining défaut(s) à corriger.\n$url');
+    await Share.share(tr('Rapport de finition, {name} : {remaining} défaut(s) à corriger.\n{url}', {'name': project.name, 'remaining': remaining, 'url': url}));
   }
 
   Future<void> _delete(Project project, int count) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Supprimer ce rapport ?'),
-        content: Text('« ${project.name} » sera supprimé avec ses $count défaut(s) et ses photos.'),
+        title: Text(tr('Supprimer ce rapport ?')),
+        content: Text(tr('« {name} » sera supprimé avec ses {count} défaut(s) et ses photos.', {'name': project.name, 'count': count})),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer', style: TextStyle(color: warnRed))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Annuler'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Supprimer'), style: const TextStyle(color: warnRed))),
         ],
       ),
     );
@@ -99,7 +100,7 @@ class _ReportScreenState extends State<ReportScreen> {
       builder: (context, data) {
         final project = data.project;
         if (project == null || project.deleted) {
-          return Scaffold(appBar: AppBar(), body: const Center(child: Text('Rapport introuvable.')));
+          return Scaffold(appBar: AppBar(), body: Center(child: Text(tr('Rapport introuvable.'))));
         }
         final defects = data.defects;
         final done = defects.where((d) => d.done).length;
@@ -115,9 +116,9 @@ class _ReportScreenState extends State<ReportScreen> {
                     _delete(project, defects.length);
                   }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'artisans', child: Text('Artisans : envoyer à chacun ses défauts')),
-                  PopupMenuItem(value: 'delete', child: Text('Supprimer ce rapport')),
+                itemBuilder: (context) => [
+                  PopupMenuItem(value: 'artisans', child: Text(tr('Artisans : envoyer à chacun ses défauts'))),
+                  PopupMenuItem(value: 'delete', child: Text(tr('Supprimer ce rapport'))),
                 ],
               ),
             ],
@@ -128,7 +129,7 @@ class _ReportScreenState extends State<ReportScreen> {
             foregroundColor: Colors.white,
             onPressed: () => _open(AddDefectScreen(projectId: project.id)),
             icon: const Icon(Icons.add_a_photo_outlined),
-            label: const Text('Ajouter un défaut', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            label: Text(tr('Ajouter un défaut'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
           body: Column(
             children: [
@@ -139,9 +140,9 @@ class _ReportScreenState extends State<ReportScreen> {
                   children: [
                     Text(
                       defects.isEmpty
-                          ? 'Aucun défaut noté'
-                          : '$done sur ${defects.length} corrigé${done > 1 ? 's' : ''}'
-                              '${project.client.isNotEmpty ? ', ${project.client}' : ''}',
+                          ? tr('Aucun défaut noté')
+                          : trn(done, '{n} sur {total} corrigé', '{n} sur {total} corrigés', {'total': defects.length}) +
+                              (project.client.isNotEmpty ? ', ${project.client}' : ''),
                       style: const TextStyle(color: muted),
                     ),
                     if (defects.isNotEmpty) ...[
@@ -158,12 +159,12 @@ class _ReportScreenState extends State<ReportScreen> {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Expanded(child: OutlinedButton(onPressed: _busy ? null : _openPdf, child: const Text('Voir le PDF'))),
+                          Expanded(child: OutlinedButton(onPressed: _busy ? null : _openPdf, child: Text(tr('Voir le PDF')))),
                           const SizedBox(width: 10),
                           Expanded(
                             child: FilledButton(
                               onPressed: _busy ? null : () => _share(project, defects.length - done),
-                              child: const Text('Partager'),
+                              child: Text(tr('Partager')),
                             ),
                           ),
                         ],
@@ -172,17 +173,17 @@ class _ReportScreenState extends State<ReportScreen> {
                       OutlinedButton.icon(
                         onPressed: () => _open(ArtisansScreen(projectId: project.id)),
                         icon: const Icon(Icons.engineering_outlined),
-                        label: const Text('Artisans : envoyer à chacun ses défauts'),
+                        label: Text(tr('Artisans : envoyer à chacun ses défauts')),
                       ),
                       const SizedBox(height: 14),
                       SynthesisCard(project: project),
                     ] else
-                      const Padding(
-                        padding: EdgeInsets.all(32),
+                      Padding(
+                        padding: const EdgeInsets.all(32),
                         child: Text(
-                          'Prenez une photo du premier défaut : appuyez sur le bouton en bas.',
+                          tr('Prenez une photo du premier défaut : appuyez sur le bouton en bas.'),
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: muted),
+                          style: const TextStyle(color: muted),
                         ),
                       ),
                     const SizedBox(height: 14),
@@ -209,7 +210,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                           Text(
                                             d.description.isNotEmpty
                                                 ? d.description
-                                                : (d.transcript.isNotEmpty ? d.transcript : 'Défaut sans description'),
+                                                : (d.transcript.isNotEmpty ? d.transcript : tr('Défaut sans description')),
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -217,8 +218,8 @@ class _ReportScreenState extends State<ReportScreen> {
                                           const SizedBox(height: 2),
                                           Text(
                                             [
-                                              if (d.number > 0) 'N° ${d.number}',
-                                              d.needsAi ? 'Classement en attente' : (lots[d.lot] ?? d.lot),
+                                              if (d.number > 0) '${tr('N°')} ${d.number}',
+                                              d.needsAi ? tr('Classement en attente') : (lots[d.lot] ?? d.lot),
                                               if (d.location.isNotEmpty) d.location,
                                             ].join(', '),
                                             style: const TextStyle(color: muted, fontSize: 13),
@@ -233,11 +234,11 @@ class _ReportScreenState extends State<ReportScreen> {
                                               if (d.severity == 'bloquante' && !d.done)
                                                 Chip2(severities[d.severity]!, background: warnRed, color: Colors.white),
                                               if (d.late)
-                                                const Chip2('En retard', background: warnRed, color: Colors.white)
+                                                Chip2(tr('En retard'), background: warnRed, color: Colors.white)
                                               else if (d.dueDate.isNotEmpty && !d.done)
-                                                Chip2('avant le ${shortDate(d.dueDate)}'),
-                                              if (d.needsPhotoAi) const Chip2('Photo à lire'),
-                                              if (d.dirty) const Chip2('Non envoyé'),
+                                                Chip2(tr('avant le {dueDate}', {'dueDate': shortDate(d.dueDate)})),
+                                              if (d.needsPhotoAi) Chip2(tr('Photo à lire')),
+                                              if (d.dirty) Chip2(tr('Non envoyé')),
                                             ],
                                           ),
                                         ],

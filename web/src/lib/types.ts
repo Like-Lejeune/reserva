@@ -1,3 +1,5 @@
+import { labels, locale, tr } from "./i18n";
+
 export type Status = "ouverte" | "levee_declaree" | "levee" | "refusee";
 export type Severity = "mineure" | "majeure" | "bloquante";
 export type Role = "lecteur" | "technicien" | "ingenieur" | "admin";
@@ -69,7 +71,7 @@ export interface Photo {
   uploaded: boolean;
 }
 
-export const LOTS: Record<string, string> = {
+export const LOTS: Record<string, string> = labels({
   gros_oeuvre: "Gros œuvre",
   maconnerie: "Maçonnerie / enduits",
   etancheite: "Étanchéité / toiture",
@@ -85,21 +87,26 @@ export const LOTS: Record<string, string> = {
   vrd: "Extérieurs / VRD",
   nettoyage: "Nettoyage",
   autre: "Autre",
-};
+});
 
-export const SEVERITIES: Record<Severity, string> = {
+export const SEVERITIES: Record<Severity, string> = labels({
   mineure: "Mineur",
   majeure: "Important",
   bloquante: "Urgent",
-};
+});
 
 // Mots simples à l'écran ; le PDF garde le vocabulaire officiel (réserve, levée).
-export const STATUS_LABELS: Record<Status, string> = {
+export const STATUS_LABELS: Record<Status, string> = labels({
   ouverte: "À corriger",
   levee_declaree: "Corrigé, à vérifier",
   levee: "Corrigé",
   refusee: "À reprendre",
-};
+});
+
+const PLAN_NAMES: Record<string, string> = labels({ gratuit: "Gratuit", pro: "Pro", equipe: "Équipe", entreprise: "Entreprise" });
+
+/** Nom de l'offre dans la langue du moment (le libellé gardé sur l'appareil date de la dernière synchro). */
+export const planName = (org?: Org) => PLAN_NAMES[org?.plan ?? "gratuit"] ?? org?.plan_label ?? "";
 
 export const isDone = (s: Status) => s === "levee";
 
@@ -138,17 +145,17 @@ export interface Usage {
   ai: { balance_fcfa: number; month: AiUse; total: AiUse };
 }
 
-export const fcfa = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} FCFA`;
+export const fcfa = (n: number) => `${Math.round(n).toLocaleString(locale())} FCFA`;
 
 export function bytes(n: number): string {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
-  return `${(n / 1024 ** 2).toLocaleString("fr-FR", { maximumFractionDigits: n < 10 * 1024 ** 2 ? 1 : 0 })} Mo`;
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${tr("Go")}`;
+  return `${(n / 1024 ** 2).toLocaleString(locale(), { maximumFractionDigits: n < 10 * 1024 ** 2 ? 1 : 0 })} ${tr("Mo")}`;
 }
 
 /** « 2 déc. » ; null si pas de date. */
 export function shortDate(iso?: string | null): string | null {
   if (!iso) return null;
-  return new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  return new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 }
 
 export function isLate(d: Pick<Defect, "due_date" | "status">): boolean {

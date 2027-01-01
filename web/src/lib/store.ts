@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, getSession, setSession } from "./api";
 import { inDays, type Defect, type Photo, type Project } from "./types";
+import { tr } from "./i18n";
 
 type StoreName = "projects" | "defects" | "photos";
 
@@ -347,7 +348,7 @@ async function push(): Promise<void> {
     });
     for (const r of res.results) {
       const d = dirty.find((x) => x.id === r.id)!;
-      if (r.result === "rejected") setState({ error: r.detail ?? "Une modification a été refusée" });
+      if (r.result === "rejected") setState({ error: r.detail ?? tr("Une modification a été refusée") });
       // Modifié pendant l'envoi : on garde la version la plus récente, elle partira au prochain passage.
       const current = await getOne<Defect>("defects", d.id);
       if (current && current.updated_at !== d.updated_at) {
