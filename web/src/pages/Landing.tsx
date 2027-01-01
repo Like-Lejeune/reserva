@@ -6,6 +6,7 @@ import { go } from "../lib/nav";
 import { BRAND, CONTACT_EMAIL, CONTACT_PHONES, TRUSTED, contactLink } from "../lib/site";
 import { fcfa, type Plan } from "../lib/types";
 import { ChantierCanvas } from "./ChantierCanvas";
+import { DictationDemo } from "./DictationDemo";
 import { GlyphBackground } from "./GlyphBackground";
 import { PLAN_EN, TEXTS, initialLang, rememberLang, type Lang } from "../lib/vitrine-i18n";
 
@@ -126,7 +127,13 @@ export function Landing() {
           <div className="vt-split-text">
             <h2 className="vt-reveal">{t.ai.title}</h2>
             <p className="vt-lead">{t.ai.lead}</p>
+            <ul className="vt-checks">
+              {t.ai.items.slice(0, -1).map(([title, text]) => <Check key={title} title={title} text={text} />)}
+            </ul>
           </div>
+          <DictationDemo lang={lang} />
+        </div>
+        <div className="vt-wrap vt-split vt-split-next">
           <div className="vt-paper vt-reveal" aria-hidden="true">
             <div className="vt-paper-head">
               <div><strong>{t.ai.sheet.title}</strong><span>{t.ai.sheet.meta}</span></div>
@@ -143,6 +150,11 @@ export function Landing() {
                 </div>
               ))}
             </div>
+          </div>
+          <div className="vt-split-text">
+            <ul className="vt-checks">
+              {t.ai.items.slice(-1).map(([title, text]) => <Check key={title} title={title} text={text} />)}
+            </ul>
           </div>
         </div>
       </section>
@@ -162,6 +174,12 @@ export function Landing() {
           <p className="vt-who">{t.business.who}</p>
         </div>
       </section>
+
+      <div className="vt-marquee" aria-hidden="true">
+        <div className="vt-track">
+          {[0, 1, 2, 3].flatMap((k) => t.trades.map((trade) => <span key={k + trade}>{trade}<i /></span>))}
+        </div>
+      </div>
 
       {plans.length > 0 && (
         <section id="offres" className="vt-section vt-band">
@@ -272,6 +290,15 @@ export function Landing() {
 function scrollTo(e: React.MouseEvent, id: string) {
   e.preventDefault(); // l'adresse (#/...) sert déjà à la navigation de l'application
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+}
+
+function Check({ title, text }: { title: string; text: string }) {
+  return (
+    <li>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+      <div><strong>{title}</strong><span>{text}</span></div>
+    </li>
+  );
 }
 
 /* ---------- Les illustrations en glyphes des quatre temps ---------- */

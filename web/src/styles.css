@@ -368,3 +368,5 @@ input:disabled { background: var(--bg); color: var(--muted); }
 .site { min-height: 100vh; }
 /* Dernier titre : la page finit avant 28 % de défilement, il doit être entièrement visible dès son entrée. */
 .vt .vt-closing .vt-reveal { animation-range: entry 0% entry 100%; }
+/* Lignes d'explication sous une grille : un peu d'air. */
+.vt .vt-grid6 + .vt-who, .vt .vt-plans + .vt-small, .vt .vt-funnel + .vt-small { margin-top: 20px; }

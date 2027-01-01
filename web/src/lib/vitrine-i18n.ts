@@ -27,6 +27,16 @@ export function rememberLang(lang: Lang) {
   document.documentElement.lang = lang;
 }
 
+export interface DemoDefect {
+  title: string;
+  lot: string;
+  place: string;
+  sev: string;
+  major: boolean;
+  due: string;
+  action: string;
+}
+
 const fr = {
   title: "Reserva, rapports de finition assistés par l'IA",
   nav: { how: "Comment ça marche", business: "Entreprises", pricing: "Offres", signIn: "Se connecter", start: "Commencer" },
@@ -73,9 +83,36 @@ const fr = {
     ] as [number, string][],
     note: "Exemple d'une visite. Vos chiffres dépendent du chantier.",
   },
+  demo: {
+    sent: "PDF envoyé au client",
+    many: "3 défauts en 1 phrase",
+    site: "Villa Odza, Yaoundé",
+    report: "Rapport de finition",
+    replay: "Rejouer la dictée",
+    dictation: "Votre dictée",
+    writing: "Reserva rédige les défauts…",
+    fixed: "Corrigé",
+    due: "avant le",
+    todo: "À faire :",
+    progress: "1 sur 3 corrigé",
+    sentence:
+      "Dans la cuisine, fuite sous l'évier. Aussi un carreau cassé près de la porte, et la prise à côté du frigo ne marche pas.",
+    defects: [
+      { title: "Fuite sous l'évier", lot: "Plomberie", place: "Cuisine", sev: "Majeur", major: true, due: "28 déc.", action: "rechercher l'origine, reprendre le raccord, contrôler l'étanchéité" },
+      { title: "Carreau cassé près de la porte", lot: "Carrelage", place: "Cuisine", sev: "Mineur", major: false, due: "5 janv.", action: "remplacer le carreau, puis refaire les joints" },
+      { title: "Prise à côté du frigo hors service", lot: "Électricité", place: "Cuisine", sev: "Majeur", major: true, due: "28 déc.", action: "contrôler l'alimentation, remplacer l'appareil" },
+    ] as DemoDefect[],
+  },
+  trades: ["Plomberie", "Électricité", "Carrelage", "Peinture", "Menuiserie", "Étanchéité", "Maçonnerie", "Faux plafond"],
   ai: {
     title: "L'IA rédige. Vous validez.",
     lead: "Tout reste modifiable, et rien ne part sans vous. L'ingénieur relit la synthèse avant de partager le PDF.",
+    items: [
+      ["Chaque défaut, rédigé proprement", "« fuite sous l'évier aussi un carreau cassé » devient deux défauts clairs, numérotés et classés."],
+      ["Le travail à faire et la date limite", "Deux jours pour un fil dénudé, une semaine pour une fuite. Vous changez la date d'un geste."],
+      ["Une photo seule suffit", "Pas le temps d'écrire ? L'IA lit la photo et décrit le défaut."],
+      ["La synthèse et la réception", "Bilan, points urgents, corps de métier concernés, et une proposition pour la réception. L'ingénieur relit avant d'envoyer."],
+    ],
     sheet: {
       title: "Rapport de finition",
       meta: "Villa Odza, Yaoundé. Visite du 21/12/2026",
@@ -185,9 +222,35 @@ const en: Texts = {
     ],
     note: "Example of a walkthrough. Your numbers depend on the site.",
   },
+  demo: {
+    sent: "PDF sent to the client",
+    many: "3 defects from 1 sentence",
+    site: "Villa Odza, Yaoundé",
+    report: "Punch-list report",
+    replay: "Replay the dictation",
+    dictation: "Your dictation",
+    writing: "Reserva is writing up the defects…",
+    fixed: "Fixed",
+    due: "due",
+    todo: "To do:",
+    progress: "1 of 3 fixed",
+    sentence: "In the kitchen, a leak under the sink. Also a cracked tile by the door, and the socket next to the fridge doesn't work.",
+    defects: [
+      { title: "Leak under the sink", lot: "Plumbing", place: "Kitchen", sev: "Major", major: true, due: "28 Dec", action: "find the source, redo the fitting, check it's watertight" },
+      { title: "Cracked tile by the door", lot: "Tiling", place: "Kitchen", sev: "Minor", major: false, due: "5 Jan", action: "replace the tile, then regrout" },
+      { title: "Socket by the fridge not working", lot: "Electrical", place: "Kitchen", sev: "Major", major: true, due: "28 Dec", action: "check the supply, replace the socket" },
+    ],
+  },
+  trades: ["Plumbing", "Electrical", "Tiling", "Painting", "Joinery", "Waterproofing", "Masonry", "Ceilings"],
   ai: {
     title: "The AI writes. You approve.",
     lead: "Everything stays editable, and nothing goes out without you. The engineer reviews the summary before sharing the PDF.",
+    items: [
+      ["Every defect, cleanly written", "“leak under the sink also a cracked tile” becomes two clear defects, numbered and sorted."],
+      ["The fix and the deadline", "Two days for a bare wire, a week for a leak. You change the date in one tap."],
+      ["A photo alone is enough", "No time to write? The AI reads the photo and describes the defect."],
+      ["The summary and the handover", "Overview, urgent items, trades involved, and a recommendation for the handover. The engineer reviews it before sending."],
+    ],
     sheet: {
       title: "Punch-list report",
       meta: "Villa Odza, Yaoundé. Visit of 21/12/2026",

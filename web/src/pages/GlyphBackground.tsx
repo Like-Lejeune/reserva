@@ -85,7 +85,7 @@ function occupied(host: HTMLElement, canvas: HTMLCanvasElement): Rect[] {
     range.selectNodeContents(walker.currentNode);
     for (const r of range.getClientRects()) add(r);
   }
-  host.querySelectorAll("img, pre, button, input, .card, .vt-plan, .vt-paper, .vt-chat, .vt-funnel").forEach((e) => add(e.getBoundingClientRect()));
+  host.querySelectorAll("img, pre, button, input, .card, .vt-plan, .vt-paper, .vt-chat, .vt-funnel, .vt-demo-wrap").forEach((e) => add(e.getBoundingClientRect()));
   return out;
 }
 
